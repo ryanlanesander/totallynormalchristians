@@ -3,41 +3,239 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Totally Normal Christians</title>
-  <meta name="description" content="Faith, family, and the gloriously ordinary business of following Jesus.">
+  <title>Totally Normal Christians · Coming soon</title>
+  <meta name="description" content="Something flippin' funny, flippin' wholesome and flippin' Christian is on its way.">
   <meta property="og:title" content="Totally Normal Christians">
-  <meta property="og:description" content="Faith, family, and the gloriously ordinary business of following Jesus.">
+  <meta property="og:description" content="Something flippin' funny, flippin' wholesome and flippin' Christian is on its way.">
   <meta property="og:url" content="https://totallynormalchristians.com">
   <meta property="og:type" content="website">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✝️</text></svg>">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#fff3c4">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍧</text></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Gaegu:wght@700&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #15110f;
+      --paper: #fffdf8;
+      --sky: #fff3c4;
+      --sky-dot: #ffe89a;
+      --blue: #3c66aa;
+      --blue-light: #dcebfa;
+      --pink: #e84a8a;
+      --pink-soft: #f7bfd4;
+      --lavender: #dcc6f5;
+      --skin: #f7dcba;
+      --muted: #5d524b;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background-color: var(--sky);
+      background-image: radial-gradient(var(--sky-dot) 2px, transparent 2.5px);
+      background-size: 22px 22px;
+      color: var(--ink);
+      font: 500 1.0625rem/1.6 Nunito, system-ui, -apple-system, "Segoe UI", sans-serif;
+      padding: 0 16px;
+    }
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 46rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: clamp(2rem, 7vh, 4.5rem) 0 2.5rem;
+    }
+    .studio {
+      font-family: Fredoka, Nunito, sans-serif;
+      font-weight: 600;
+      font-size: clamp(1rem, 2.6vw, 1.25rem);
+      letter-spacing: 0.02em;
+      margin: 0 0 1.5rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5em;
+    }
+    .studio span {
+      display: inline-block;
+      background: var(--paper);
+      border: 3px solid var(--ink);
+      border-radius: 999px;
+      padding: 0.3em 0.9em;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    /* The comic panel */
+    .panel {
+      width: 100%;
+      background: var(--paper);
+      border: 5px solid var(--ink);
+      border-radius: 6px;
+      box-shadow: 8px 8px 0 var(--ink);
+      transform: rotate(-1deg);
+      overflow: hidden;
+      margin: 0 0 2.5rem;
+    }
+    .panel svg { display: block; width: 100%; height: auto; }
+
+    h1 {
+      font-family: Fredoka, Nunito, sans-serif;
+      font-weight: 700;
+      font-size: clamp(2.75rem, 10vw, 4.75rem);
+      line-height: 1;
+      letter-spacing: -0.01em;
+      margin: 0 0 1rem;
+      color: var(--pink);
+      -webkit-text-stroke: 3px var(--ink);
+      paint-order: stroke fill;
+      text-shadow: 4px 4px 0 var(--ink);
+    }
+    .tagline {
+      font-size: clamp(1.0625rem, 2.6vw, 1.25rem);
+      max-width: 32rem;
+      margin: 0 auto 1.25rem;
+    }
+    .tagline strong { font-weight: 700; }
+    .flips {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.6rem;
+      padding: 0;
+      margin: 0;
+      list-style: none;
+    }
+    .flips li {
+      font-family: Fredoka, Nunito, sans-serif;
+      font-weight: 600;
+      font-size: 1rem;
+      border: 3px solid var(--ink);
+      border-radius: 999px;
+      padding: 0.25em 0.9em;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+    .flips li:nth-child(1) { background: var(--blue-light); }
+    .flips li:nth-child(2) { background: var(--pink-soft); }
+    .flips li:nth-child(3) { background: var(--lavender); }
+
+    footer {
+      width: 100%;
+      text-align: center;
+      padding: 1.5rem 0 2rem;
+      font-size: 0.9375rem;
+      color: var(--muted);
+    }
+
+    /* Gentle life in the drawing */
+    .bob-a { animation: bob 3.2s ease-in-out infinite; }
+    .bob-b { animation: bob 3.2s ease-in-out -1.6s infinite; }
+    .blink { animation: blink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
+    .blink-late { animation-delay: -2.1s; }
+    .sparkle { animation: sparkle 2.6s ease-in-out infinite; }
+    .sparkle-2 { animation-delay: -1.3s; }
+    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+    @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+    @keyframes sparkle { 0%, 100% { opacity: 0.2; transform: translateY(4px); } 50% { opacity: 1; transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) {
+      .bob-a, .bob-b, .blink, .sparkle { animation: none; }
+    }
+  </style>
 </head>
 <body>
-  <header class="site-header">
-    <a class="wordmark" href="/">Totally <em>Normal</em> Christians</a>
-    <nav class="site-nav" aria-label="Main">
-      <a href="/" aria-current="page">Home</a>
-      <a href="/about">About</a>
-    </nav>
-  </header>
   <main>
-    <p class="mark">totallynormalchristians.com</p>
-    <h1>Totally <em>Normal</em> Christians</h1>
-    <p class="lede">Faith, family, and the gloriously ordinary business of following Jesus.</p>
-    <p>We're regular people trying to love God and love our neighbors: at the dinner table, at work, in the car line, and everywhere in between. Some of it is holy, some of it is hilarious, and most of it is both.</p>
-    <p>This is a place to share what we're learning along the way. <a href="/about">Read more about us.</a></p>
+    <p class="studio"><span>Totally Normal Christians</span></p>
 
-    <section class="card">
-      <h2>Coming soon</h2>
-      <p>Stories, reflections, and good things worth passing on. Check back soon.</p>
-    </section>
+    <div class="panel">
+      <svg viewBox="0 0 800 390" role="img" aria-labelledby="art-title">
+        <title id="art-title">Two cartoon kids in hanbok, a boy with a topknot and blue headband and a girl with curly lavender hair, peek over a pink shop counter at a bowl of bingsoo. He asks "Is it ready yet?!" and she answers "Patience, Junho."</title>
+        <defs>
+          <clipPath id="junho-head"><ellipse cx="210" cy="292" rx="108" ry="118"/></clipPath>
+          <clipPath id="eun-head"><ellipse cx="590" cy="292" rx="108" ry="118"/></clipPath>
+        </defs>
+
+        <!-- speech bubbles -->
+        <g font-family="Gaegu, 'Comic Sans MS', cursive" font-weight="700" font-size="34" text-anchor="middle" fill="#15110f">
+          <path d="M28,22 H262 a14,14 0 0 1 14,14 V82 a14,14 0 0 1 -14,14 H214 L232,128 L178,96 H28 a14,14 0 0 1 -14,-14 V36 a14,14 0 0 1 14,-14 Z" fill="#fffdf8" stroke="#15110f" stroke-width="5" stroke-linejoin="round"/>
+          <text x="145" y="70">Is it ready yet?!</text>
+          <path d="M538,22 H772 a14,14 0 0 1 14,14 V82 a14,14 0 0 1 -14,14 H632 L594,128 L598,96 H538 a14,14 0 0 1 -14,-14 V36 a14,14 0 0 1 14,-14 Z" fill="#fffdf8" stroke="#15110f" stroke-width="5" stroke-linejoin="round"/>
+          <text x="655" y="70">Patience, Junho.</text>
+        </g>
+
+        <!-- Junho -->
+        <g class="bob-a" stroke="#15110f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+          <circle cx="105" cy="282" r="24" fill="#f7dcba"/>
+          <path d="M100,276 q10,-8 12,6" fill="none" stroke-width="4"/>
+          <circle cx="146" cy="170" r="30" fill="#141a22"/>
+          <ellipse cx="160" cy="198" rx="15" ry="8" fill="#dcebfa"/>
+          <ellipse cx="210" cy="292" rx="108" ry="118" fill="#f7dcba" stroke="none"/>
+          <g clip-path="url(#junho-head)">
+            <rect x="90" y="160" width="250" height="70" fill="#141a22" stroke="none"/>
+            <path d="M96,232 L150,232 L128,300 L96,300 Z" fill="#141a22" stroke="none"/>
+            <path d="M90,236 Q210,186 330,206 L330,238 Q210,220 90,268 Z" fill="#3c66aa"/>
+          </g>
+          <ellipse cx="210" cy="292" rx="108" ry="118" fill="none"/>
+          <path d="M170,256 q8,-14 16,0 M242,256 q8,-14 16,0" fill="none" stroke-width="4"/>
+          <ellipse class="blink" cx="178" cy="275" rx="7" ry="12" fill="#15110f" stroke="none"/>
+          <ellipse class="blink" cx="250" cy="275" rx="7" ry="12" fill="#15110f" stroke="none"/>
+        </g>
+
+        <!-- Eun -->
+        <g class="bob-b" stroke="#15110f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+          <circle cx="696" cy="286" r="22" fill="#f7dcba"/>
+          <path d="M604,182 C590,128 650,112 660,142 C642,128 620,144 624,178" fill="#dcc6f5"/>
+          <ellipse cx="590" cy="292" rx="108" ry="118" fill="#f7dcba" stroke="none"/>
+          <g clip-path="url(#eun-head)">
+            <path d="M470,320 L470,160 L712,160 L712,320 L688,320 Q694,268 684,252 Q668,276 648,250 Q636,226 612,246 Q594,272 578,246 Q564,222 540,242 Q522,268 504,244 Q494,232 486,256 Q484,290 492,320 Z" fill="#dcc6f5"/>
+          </g>
+          <ellipse cx="590" cy="292" rx="108" ry="118" fill="none"/>
+          <path d="M550,262 q8,-12 16,0 M616,262 q8,-12 16,0" fill="none" stroke-width="4"/>
+          <ellipse class="blink blink-late" cx="558" cy="280" rx="7" ry="11" fill="#15110f" stroke="none"/>
+          <ellipse class="blink blink-late" cx="624" cy="280" rx="7" ry="11" fill="#15110f" stroke="none"/>
+        </g>
+
+        <!-- bingsoo -->
+        <g stroke="#15110f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+          <path class="sparkle" d="M352,150 v-22 M341,139 h22 M446,142 v-18 M437,133 h18" fill="none" stroke="#3c66aa" stroke-width="4"/>
+          <path class="sparkle sparkle-2" d="M400,128 v-26 M387,115 h26" fill="none" stroke="#3c66aa" stroke-width="4"/>
+          <path d="M346,250 Q348,176 400,166 Q452,176 454,250 Z" fill="#ffffff"/>
+          <path d="M372,206 q6,-6 12,0 M410,196 q6,-6 12,0 M392,230 q6,-6 12,0" fill="none" stroke="#9cc3ea" stroke-width="4"/>
+          <circle cx="388" cy="178" r="7" fill="#8a2c3c" stroke-width="3"/>
+          <circle cx="404" cy="170" r="7" fill="#8a2c3c" stroke-width="3"/>
+          <circle cx="414" cy="182" r="7" fill="#8a2c3c" stroke-width="3"/>
+          <circle cx="397" cy="186" r="6" fill="#8a2c3c" stroke-width="3"/>
+          <path d="M336,248 H464 Q458,292 400,296 Q342,292 336,248 Z" fill="#dcebfa"/>
+          <path d="M350,262 H450" fill="none" stroke="#3c66aa" stroke-width="4"/>
+        </g>
+
+        <!-- counter -->
+        <g stroke="#15110f" stroke-width="6" stroke-linejoin="round">
+          <rect x="-10" y="296" width="820" height="110" fill="#f7bfd4"/>
+          <rect x="-10" y="296" width="820" height="20" fill="#e84a8a"/>
+          <g transform="rotate(-4 400 352)">
+            <rect x="318" y="328" width="164" height="48" rx="8" fill="#fffdf8" stroke-width="5"/>
+            <text x="400" y="362" text-anchor="middle" font-family="Gaegu, 'Comic Sans MS', cursive" font-weight="700" font-size="30" fill="#15110f" stroke="none">open soon!</text>
+          </g>
+        </g>
+      </svg>
+    </div>
+
+    <h1>Coming soon!</h1>
+    <p class="tagline">Eun and Junho are getting things ready. Something <strong>flippin' funny</strong>, <strong>flippin' wholesome</strong> and <strong>flippin' Christian</strong> is on its way.</p>
+    <ul class="flips" aria-label="What to expect">
+      <li>Funny</li>
+      <li>Wholesome</li>
+      <li>Christian</li>
+    </ul>
   </main>
-  <footer>
-    Peace be with you. &middot; &copy; <span class="year">2026</span> Totally Normal Christians
-  </footer>
+  <footer>Peace be with you. &middot; &copy; <span class="year">2026</span> Totally Normal Christians</footer>
   <script>document.querySelector('.year').textContent = new Date().getFullYear();</script>
 </body>
 </html>
