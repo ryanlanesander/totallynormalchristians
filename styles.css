@@ -355,6 +355,15 @@ h1 {
   border-radius: 999px;
   padding: 0.35em 0.8em;
 }
+.soon {
+  align-self: flex-start;
+  font: 600 0.8125rem/1 Fredoka, sans-serif;
+  background: var(--lavender);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 0.3em 0.7em;
+}
+.soon.out { background: var(--gold); }
 .fine { text-align: center; color: var(--muted); font-size: 0.875rem; margin: 1.5rem 0 0; }
 
 footer { text-align: center; padding: 1rem 16px 2.5rem; font-size: 0.9375rem; color: var(--muted); }

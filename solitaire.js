@@ -8,7 +8,10 @@
       id: 'issue-1', no: 1, cost: 100,
       title: 'Patience at the Puddle',
       cover: 'p-eun',
-      blurb: 'Eun is one crack of the pepper mill away from the feather of her dreams. Then Junho shows up.'
+      blurb: 'Eun is one crack of the pepper mill away from the feather of her dreams. Then Junho shows up.',
+      // Read on WEBTOON for now. Later this can point to pages hosted on this site.
+      link: 'https://www.webtoons.com/en/canvas/totally-normal-christians/patience-at-the-puddle-cute-lil-birdy-one/viewer?title_no=1029581&episode_no=2&readingLanguageCode=en',
+      linkLabel: 'Read it on WEBTOON'
     },
     {
       id: 'issue-2', no: 2, cost: 200,
@@ -441,6 +444,12 @@
       const card = document.createElement('article');
       card.className = 'issue' + (unlocked ? '' : ' locked');
       const short = iss.cost - wallet.coins;
+      const soon = !iss.link;
+      const unlockedBody = iss.link
+        ? '<p>' + iss.blurb + '</p>' +
+          '<a class="btn btn-primary" href="' + iss.link + '" target="_blank" rel="noopener">' + iss.linkLabel + ' ↗</a>'
+        : '<p>' + iss.blurb + '</p><p><b>Unlocked!</b> This issue is coming soon, and it will be ready to read here as soon as it’s finished.</p>' +
+          '<span class="badge">✓ Unlocked</span>';
       card.innerHTML =
         '<div class="issue-cover">' +
           '<span class="issue-no">Issue #' + iss.no + '</span>' +
@@ -449,8 +458,9 @@
         '</div>' +
         '<div class="issue-body">' +
           '<h3>' + iss.title + '</h3>' +
+          (soon ? '<span class="soon">Coming soon</span>' : '<span class="soon out">Out now</span>') +
           (unlocked
-            ? '<p>' + iss.blurb + '</p><p><b>Unlocked!</b> This issue will be ready to read here as soon as it’s finished.</p><span class="badge">✓ Unlocked</span>'
+            ? unlockedBody
             : '<p>' + (short > 0 ? 'You need ' + short + ' more coins.' : 'You have enough coins!') + '</p>' +
               '<button type="button" class="btn btn-primary" data-unlock="' + iss.id + '"' + (short > 0 ? ' disabled' : '') + '>' +
                 'Unlock for ' + svgUse('coin', '') + ' ' + iss.cost + '</button>') +
