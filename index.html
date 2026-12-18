@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Totally Normal Christians · Coming soon</title>
-  <meta name="description" content="Something flippin' funny, flippin' wholesome and flippin' Christian is on its way.">
+  <meta name="description" content="Something flippin' funny, flippin' wholesome and flippin' Christian is on its way. Play solitaire with Eun and Junho while you wait.">
   <meta property="og:title" content="Totally Normal Christians">
-  <meta property="og:description" content="Something flippin' funny, flippin' wholesome and flippin' Christian is on its way.">
+  <meta property="og:description" content="Something flippin' funny, flippin' wholesome and flippin' Christian is on its way. Play solitaire with Eun and Junho while you wait.">
   <meta property="og:url" content="https://totallynormalchristians.com">
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="light">
@@ -15,227 +15,242 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Gaegu:wght@700&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --ink: #15110f;
-      --paper: #fffdf8;
-      --sky: #fff3c4;
-      --sky-dot: #ffe89a;
-      --blue: #3c66aa;
-      --blue-light: #dcebfa;
-      --pink: #e84a8a;
-      --pink-soft: #f7bfd4;
-      --lavender: #dcc6f5;
-      --skin: #f7dcba;
-      --muted: #5d524b;
-    }
-    * { box-sizing: border-box; }
-    html, body { margin: 0; }
-    body {
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      background-color: var(--sky);
-      background-image: radial-gradient(var(--sky-dot) 2px, transparent 2.5px);
-      background-size: 22px 22px;
-      color: var(--ink);
-      font: 500 1.0625rem/1.6 Nunito, system-ui, -apple-system, "Segoe UI", sans-serif;
-      padding: 0 16px;
-    }
-    main {
-      flex: 1;
-      width: 100%;
-      max-width: 46rem;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: clamp(2rem, 7vh, 4.5rem) 0 2.5rem;
-    }
-    .studio {
-      font-family: Fredoka, Nunito, sans-serif;
-      font-weight: 600;
-      font-size: clamp(1rem, 2.6vw, 1.25rem);
-      letter-spacing: 0.02em;
-      margin: 0 0 1.5rem;
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5em;
-    }
-    .studio span {
-      display: inline-block;
-      background: var(--paper);
-      border: 3px solid var(--ink);
-      border-radius: 999px;
-      padding: 0.3em 0.9em;
-      box-shadow: 3px 3px 0 var(--ink);
-    }
-
-    /* The comic panel */
-    .panel {
-      width: 100%;
-      background: var(--paper);
-      border: 5px solid var(--ink);
-      border-radius: 6px;
-      box-shadow: 8px 8px 0 var(--ink);
-      transform: rotate(-1deg);
-      overflow: hidden;
-      margin: 0 0 2.5rem;
-    }
-    .panel svg { display: block; width: 100%; height: auto; }
-
-    h1 {
-      font-family: Fredoka, Nunito, sans-serif;
-      font-weight: 700;
-      font-size: clamp(2.75rem, 10vw, 4.75rem);
-      line-height: 1;
-      letter-spacing: -0.01em;
-      margin: 0 0 1rem;
-      color: var(--pink);
-      -webkit-text-stroke: 3px var(--ink);
-      paint-order: stroke fill;
-      text-shadow: 4px 4px 0 var(--ink);
-    }
-    .tagline {
-      font-size: clamp(1.0625rem, 2.6vw, 1.25rem);
-      max-width: 32rem;
-      margin: 0 auto 1.25rem;
-    }
-    .tagline strong { font-weight: 700; }
-    .flips {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 0.6rem;
-      padding: 0;
-      margin: 0;
-      list-style: none;
-    }
-    .flips li {
-      font-family: Fredoka, Nunito, sans-serif;
-      font-weight: 600;
-      font-size: 1rem;
-      border: 3px solid var(--ink);
-      border-radius: 999px;
-      padding: 0.25em 0.9em;
-      box-shadow: 3px 3px 0 var(--ink);
-    }
-    .flips li:nth-child(1) { background: var(--blue-light); }
-    .flips li:nth-child(2) { background: var(--pink-soft); }
-    .flips li:nth-child(3) { background: var(--lavender); }
-
-    footer {
-      width: 100%;
-      text-align: center;
-      padding: 1.5rem 0 2rem;
-      font-size: 0.9375rem;
-      color: var(--muted);
-    }
-
-    /* Gentle life in the drawing */
-    .bob-a { animation: bob 3.2s ease-in-out infinite; }
-    .bob-b { animation: bob 3.2s ease-in-out -1.6s infinite; }
-    .blink { animation: blink 4.5s infinite; transform-box: fill-box; transform-origin: center; }
-    .blink-late { animation-delay: -2.1s; }
-    .sparkle { animation: sparkle 2.6s ease-in-out infinite; }
-    .sparkle-2 { animation-delay: -1.3s; }
-    @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-    @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
-    @keyframes sparkle { 0%, 100% { opacity: 0.2; transform: translateY(4px); } 50% { opacity: 1; transform: translateY(-4px); } }
-    @media (prefers-reduced-motion: reduce) {
-      .bob-a, .bob-b, .blink, .sparkle { animation: none; }
-    }
-  </style>
+  <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <main>
-    <p class="studio"><span>Totally Normal Christians</span></p>
+  <!-- Shared drawings: suits, character portraits, bingsoo, coin -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="suit-0" viewBox="0 0 100 100"><path d="M50,6 C40,26 8,40 8,60 C8,74 20,82 32,82 C40,82 45,78 47,74 C46,84 42,92 34,96 L66,96 C58,92 54,84 53,74 C55,78 60,82 68,82 C80,82 92,74 92,60 C92,40 60,26 50,6Z"/></symbol>
+      <symbol id="suit-1" viewBox="0 0 100 100"><path d="M50,90 C20,68 6,50 6,32 C6,18 17,8 30,8 C40,8 47,14 50,22 C53,14 60,8 70,8 C83,8 94,18 94,32 C94,50 80,68 50,90Z"/></symbol>
+      <symbol id="suit-2" viewBox="0 0 100 100"><path d="M50,4 L86,50 L50,96 L14,50Z"/></symbol>
+      <symbol id="suit-3" viewBox="0 0 100 100"><circle cx="50" cy="28" r="19"/><circle cx="28" cy="58" r="19"/><circle cx="72" cy="58" r="19"/><circle cx="50" cy="50" r="12"/><path d="M45,56 C45,78 40,88 32,96 L68,96 C60,88 55,78 55,56Z"/></symbol>
 
-    <div class="panel">
-      <svg viewBox="0 0 800 390" role="img" aria-labelledby="art-title">
-        <title id="art-title">Two cartoon kids in hanbok, a boy with a topknot and blue headband and a girl with curly lavender hair, peek over a pink shop counter at a bowl of bingsoo. He asks "Is it ready yet?!" and she answers "Patience, Junho."</title>
-        <defs>
-          <clipPath id="junho-head"><ellipse cx="210" cy="292" rx="108" ry="118"/></clipPath>
-          <clipPath id="eun-head"><ellipse cx="590" cy="292" rx="108" ry="118"/></clipPath>
-        </defs>
-
-        <!-- speech bubbles -->
-        <g font-family="Gaegu, 'Comic Sans MS', cursive" font-weight="700" font-size="34" text-anchor="middle" fill="#15110f">
-          <path d="M28,22 H262 a14,14 0 0 1 14,14 V82 a14,14 0 0 1 -14,14 H214 L232,128 L178,96 H28 a14,14 0 0 1 -14,-14 V36 a14,14 0 0 1 14,-14 Z" fill="#fffdf8" stroke="#15110f" stroke-width="5" stroke-linejoin="round"/>
-          <text x="145" y="70">Is it ready yet?!</text>
-          <path d="M538,22 H772 a14,14 0 0 1 14,14 V82 a14,14 0 0 1 -14,14 H632 L594,128 L598,96 H538 a14,14 0 0 1 -14,-14 V36 a14,14 0 0 1 14,-14 Z" fill="#fffdf8" stroke="#15110f" stroke-width="5" stroke-linejoin="round"/>
-          <text x="655" y="70">Patience, Junho.</text>
-        </g>
-
-        <!-- Junho -->
-        <g class="bob-a" stroke="#15110f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-          <circle cx="105" cy="282" r="24" fill="#f7dcba"/>
-          <path d="M100,276 q10,-8 12,6" fill="none" stroke-width="4"/>
-          <circle cx="146" cy="170" r="30" fill="#141a22"/>
-          <ellipse cx="160" cy="198" rx="15" ry="8" fill="#dcebfa"/>
-          <ellipse cx="210" cy="292" rx="108" ry="118" fill="#f7dcba" stroke="none"/>
-          <g clip-path="url(#junho-head)">
-            <rect x="90" y="160" width="250" height="70" fill="#141a22" stroke="none"/>
-            <path d="M96,232 L150,232 L128,300 L96,300 Z" fill="#141a22" stroke="none"/>
-            <path d="M90,236 Q210,186 330,206 L330,238 Q210,220 90,268 Z" fill="#3c66aa"/>
-          </g>
-          <ellipse cx="210" cy="292" rx="108" ry="118" fill="none"/>
-          <path d="M170,256 q8,-14 16,0 M242,256 q8,-14 16,0" fill="none" stroke-width="4"/>
-          <ellipse class="blink" cx="178" cy="275" rx="7" ry="12" fill="#15110f" stroke="none"/>
-          <ellipse class="blink" cx="250" cy="275" rx="7" ry="12" fill="#15110f" stroke="none"/>
-        </g>
-
-        <!-- Eun -->
-        <g class="bob-b" stroke="#15110f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-          <circle cx="696" cy="286" r="22" fill="#f7dcba"/>
-          <path d="M604,182 C590,128 650,112 660,142 C642,128 620,144 624,178" fill="#dcc6f5"/>
-          <ellipse cx="590" cy="292" rx="108" ry="118" fill="#f7dcba" stroke="none"/>
-          <g clip-path="url(#eun-head)">
-            <path d="M470,320 L470,160 L712,160 L712,320 L688,320 Q694,268 684,252 Q668,276 648,250 Q636,226 612,246 Q594,272 578,246 Q564,222 540,242 Q522,268 504,244 Q494,232 486,256 Q484,290 492,320 Z" fill="#dcc6f5"/>
-          </g>
-          <ellipse cx="590" cy="292" rx="108" ry="118" fill="none"/>
-          <path d="M550,262 q8,-12 16,0 M616,262 q8,-12 16,0" fill="none" stroke-width="4"/>
-          <ellipse class="blink blink-late" cx="558" cy="280" rx="7" ry="11" fill="#15110f" stroke="none"/>
-          <ellipse class="blink blink-late" cx="624" cy="280" rx="7" ry="11" fill="#15110f" stroke="none"/>
-        </g>
-
-        <!-- bingsoo -->
+      <symbol id="bingsoo" viewBox="0 0 100 100">
         <g stroke="#15110f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
-          <path class="sparkle" d="M352,150 v-22 M341,139 h22 M446,142 v-18 M437,133 h18" fill="none" stroke="#3c66aa" stroke-width="4"/>
-          <path class="sparkle sparkle-2" d="M400,128 v-26 M387,115 h26" fill="none" stroke="#3c66aa" stroke-width="4"/>
-          <path d="M346,250 Q348,176 400,166 Q452,176 454,250 Z" fill="#ffffff"/>
-          <path d="M372,206 q6,-6 12,0 M410,196 q6,-6 12,0 M392,230 q6,-6 12,0" fill="none" stroke="#9cc3ea" stroke-width="4"/>
-          <circle cx="388" cy="178" r="7" fill="#8a2c3c" stroke-width="3"/>
-          <circle cx="404" cy="170" r="7" fill="#8a2c3c" stroke-width="3"/>
-          <circle cx="414" cy="182" r="7" fill="#8a2c3c" stroke-width="3"/>
-          <circle cx="397" cy="186" r="6" fill="#8a2c3c" stroke-width="3"/>
-          <path d="M336,248 H464 Q458,292 400,296 Q342,292 336,248 Z" fill="#dcebfa"/>
-          <path d="M350,262 H450" fill="none" stroke="#3c66aa" stroke-width="4"/>
+          <path d="M20,62 Q22,22 50,16 Q78,22 80,62 Z" fill="#ffffff"/>
+          <path d="M34,44 q4,-4 8,0 M56,36 q4,-4 8,0" fill="none" stroke="#9cc3ea" stroke-width="4"/>
+          <circle cx="44" cy="24" r="5" fill="#8a2c3c" stroke-width="3"/>
+          <circle cx="54" cy="20" r="5" fill="#8a2c3c" stroke-width="3"/>
+          <circle cx="58" cy="28" r="5" fill="#8a2c3c" stroke-width="3"/>
+          <path d="M14,60 H86 Q82,88 50,90 Q18,88 14,60 Z" fill="#dcebfa"/>
+          <path d="M24,70 H76" fill="none" stroke="#3c66aa" stroke-width="4"/>
         </g>
+      </symbol>
 
-        <!-- counter -->
-        <g stroke="#15110f" stroke-width="6" stroke-linejoin="round">
-          <rect x="-10" y="296" width="820" height="110" fill="#f7bfd4"/>
-          <rect x="-10" y="296" width="820" height="20" fill="#e84a8a"/>
-          <g transform="rotate(-4 400 352)">
-            <rect x="318" y="328" width="164" height="48" rx="8" fill="#fffdf8" stroke-width="5"/>
-            <text x="400" y="362" text-anchor="middle" font-family="Gaegu, 'Comic Sans MS', cursive" font-weight="700" font-size="30" fill="#15110f" stroke="none">open soon!</text>
+      <symbol id="coin" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="44" fill="#f6c445" stroke="#15110f" stroke-width="8"/>
+        <circle cx="50" cy="50" r="28" fill="none" stroke="#c98d12" stroke-width="6"/>
+        <path d="M50,36 V64 M38,48 H62" stroke="#c98d12" stroke-width="8" stroke-linecap="round"/>
+      </symbol>
+
+      <clipPath id="clip-junho"><ellipse cx="50" cy="60" rx="32" ry="31"/></clipPath>
+      <clipPath id="clip-eun"><ellipse cx="50" cy="60" rx="32" ry="31"/></clipPath>
+      <clipPath id="clip-jang"><ellipse cx="50" cy="62" rx="35" ry="31"/></clipPath>
+
+      <symbol id="p-junho" viewBox="0 0 100 100">
+        <g stroke="#15110f" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M12,100 Q16,86 50,88 Q84,86 88,100 Z" fill="#3c66aa"/>
+          <path d="M42,88 L50,96 L58,88" fill="#dcebfa" stroke-width="3"/>
+          <circle cx="18" cy="62" r="8" fill="#f7dcba"/>
+          <circle cx="36" cy="22" r="10" fill="#141a22"/>
+          <ellipse cx="41" cy="31" rx="6" ry="3.5" fill="#dcebfa" stroke-width="2.5"/>
+          <ellipse cx="50" cy="60" rx="32" ry="31" fill="#f7dcba" stroke="none"/>
+          <g clip-path="url(#clip-junho)">
+            <rect x="10" y="25" width="80" height="22" fill="#141a22" stroke="none"/>
+            <path d="M16,50 L30,50 L22,74 L16,74 Z" fill="#141a22" stroke="none"/>
+            <path d="M14,48 Q50,30 86,38 L86,48 Q50,42 14,58 Z" fill="#3c66aa"/>
           </g>
+          <ellipse cx="50" cy="60" rx="32" ry="31" fill="none"/>
+          <path d="M35,57 q4,-6 8,0 M57,57 q4,-6 8,0" fill="none" stroke-width="2.5"/>
+          <ellipse cx="39" cy="64" rx="3" ry="4.5" fill="#15110f" stroke="none"/>
+          <ellipse cx="61" cy="64" rx="3" ry="4.5" fill="#15110f" stroke="none"/>
+          <circle cx="31" cy="74" r="4.5" fill="#f3a5ae" stroke="none"/>
+          <circle cx="69" cy="74" r="4.5" fill="#f3a5ae" stroke="none"/>
+          <path d="M40,75 Q50,85 60,75" fill="#ffffff" stroke-width="3"/>
         </g>
-      </svg>
-    </div>
+      </symbol>
 
-    <h1>Coming soon!</h1>
-    <p class="tagline">Eun and Junho are getting things ready. Something <strong>flippin' funny</strong>, <strong>flippin' wholesome</strong> and <strong>flippin' Christian</strong> is on its way.</p>
-    <ul class="flips" aria-label="What to expect">
-      <li>Funny</li>
-      <li>Wholesome</li>
-      <li>Christian</li>
-    </ul>
+      <symbol id="p-eun" viewBox="0 0 100 100">
+        <g stroke="#15110f" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M12,100 Q16,86 50,88 Q84,86 88,100 Z" fill="#e84a8a"/>
+          <path d="M44,90 l6,5 l6,-5 l-6,-3 z" fill="#f6d98a" stroke-width="2.5"/>
+          <path d="M80,62 q10,6 6,16 q8,6 2,16 q-6,4 -10,-2 q-6,-8 0,-14 q-6,-8 2,-16 z" fill="#dcc6f5"/>
+          <path d="M52,32 C46,12 70,6 74,18 C66,12 58,18 60,31" fill="#dcc6f5"/>
+          <ellipse cx="50" cy="60" rx="32" ry="31" fill="#f7dcba" stroke="none"/>
+          <g clip-path="url(#clip-eun)">
+            <path d="M10,96 L10,20 L92,20 L92,96 L84,96 Q86,62 80,56 Q74,66 66,56 Q62,46 54,54 Q48,64 42,54 Q36,46 30,56 Q24,64 20,58 Q16,70 18,96 Z" fill="#dcc6f5"/>
+          </g>
+          <ellipse cx="50" cy="60" rx="32" ry="31" fill="none"/>
+          <path d="M35,62 q4,-6 8,0 M57,62 q4,-6 8,0" fill="none" stroke-width="2.5"/>
+          <ellipse cx="39" cy="68" rx="3" ry="4.5" fill="#15110f" stroke="none"/>
+          <ellipse cx="61" cy="68" rx="3" ry="4.5" fill="#15110f" stroke="none"/>
+          <circle cx="31" cy="77" r="4.5" fill="#f3a5ae" stroke="none"/>
+          <circle cx="69" cy="77" r="4.5" fill="#f3a5ae" stroke="none"/>
+          <path d="M43,78 Q50,85 57,78" fill="none" stroke-width="3"/>
+        </g>
+      </symbol>
+
+      <symbol id="p-jang" viewBox="0 0 100 100">
+        <g stroke="#15110f" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M6,100 Q10,84 50,88 Q90,84 94,100 Z" fill="#7a2a36"/>
+          <path d="M40,88 L50,98 L60,88" fill="#efe4d2" stroke-width="3"/>
+          <circle cx="15" cy="64" r="8" fill="#e9c49a"/>
+          <circle cx="85" cy="64" r="8" fill="#e9c49a"/>
+          <ellipse cx="50" cy="62" rx="35" ry="31" fill="#e9c49a" stroke="none"/>
+          <g clip-path="url(#clip-jang)">
+            <rect x="10" y="28" width="80" height="16" fill="#141a22" stroke="none"/>
+            <path d="M20,74 Q50,100 80,74 L80,96 L20,96 Z" fill="#c9a27a" stroke="none" opacity="0.55"/>
+          </g>
+          <ellipse cx="50" cy="62" rx="35" ry="31" fill="none"/>
+          <path d="M30,52 L46,57 M70,52 L54,57" fill="none" stroke-width="5"/>
+          <circle cx="40" cy="64" r="3.2" fill="#15110f" stroke="none"/>
+          <circle cx="60" cy="64" r="3.2" fill="#15110f" stroke="none"/>
+          <path d="M41,81 Q50,76 59,81" fill="none" stroke-width="3.5"/>
+          <path d="M34,30 L37,8 Q50,3 63,8 L66,30 Z" fill="#26231f"/>
+          <ellipse cx="50" cy="31" rx="46" ry="7" fill="#26231f"/>
+          <path d="M28,36 L30,48 M72,36 L70,48" fill="none" stroke="#26231f" stroke-width="2"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar">
+    <span class="studio">Totally Normal Christians</span>
+    <a class="coin-pill" href="#issues" title="Your coins. Spend them on issues below.">
+      <svg aria-hidden="true"><use href="#coin"/></svg>
+      <span class="coin-count">0</span><span class="sr-only"> coins</span>
+    </a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="panel">
+        <svg viewBox="0 0 800 390" role="img" aria-labelledby="art-title">
+          <title id="art-title">Two cartoon kids in hanbok, a boy with a topknot and blue headband and a girl with curly lavender hair, peek over a pink shop counter at a bowl of bingsoo. He asks "Is it ready yet?!" and she answers "Patience, Junho."</title>
+          <defs>
+            <clipPath id="junho-head"><ellipse cx="210" cy="292" rx="108" ry="118"/></clipPath>
+            <clipPath id="eun-head"><ellipse cx="590" cy="292" rx="108" ry="118"/></clipPath>
+          </defs>
+          <g font-family="Gaegu, 'Comic Sans MS', cursive" font-weight="700" font-size="34" text-anchor="middle" fill="#15110f">
+            <path d="M28,22 H262 a14,14 0 0 1 14,14 V82 a14,14 0 0 1 -14,14 H214 L232,128 L178,96 H28 a14,14 0 0 1 -14,-14 V36 a14,14 0 0 1 14,-14 Z" fill="#fffdf8" stroke="#15110f" stroke-width="5" stroke-linejoin="round"/>
+            <text x="145" y="70">Is it ready yet?!</text>
+            <path d="M538,22 H772 a14,14 0 0 1 14,14 V82 a14,14 0 0 1 -14,14 H632 L594,128 L598,96 H538 a14,14 0 0 1 -14,-14 V36 a14,14 0 0 1 14,-14 Z" fill="#fffdf8" stroke="#15110f" stroke-width="5" stroke-linejoin="round"/>
+            <text x="655" y="70">Patience, Junho.</text>
+          </g>
+          <g class="bob-a" stroke="#15110f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+            <circle cx="105" cy="282" r="24" fill="#f7dcba"/>
+            <path d="M100,276 q10,-8 12,6" fill="none" stroke-width="4"/>
+            <circle cx="146" cy="170" r="30" fill="#141a22"/>
+            <ellipse cx="160" cy="198" rx="15" ry="8" fill="#dcebfa"/>
+            <ellipse cx="210" cy="292" rx="108" ry="118" fill="#f7dcba" stroke="none"/>
+            <g clip-path="url(#junho-head)">
+              <rect x="90" y="160" width="250" height="70" fill="#141a22" stroke="none"/>
+              <path d="M96,232 L150,232 L128,300 L96,300 Z" fill="#141a22" stroke="none"/>
+              <path d="M90,236 Q210,186 330,206 L330,238 Q210,220 90,268 Z" fill="#3c66aa"/>
+            </g>
+            <ellipse cx="210" cy="292" rx="108" ry="118" fill="none"/>
+            <path d="M170,256 q8,-14 16,0 M242,256 q8,-14 16,0" fill="none" stroke-width="4"/>
+            <ellipse class="blink" cx="178" cy="275" rx="7" ry="12" fill="#15110f" stroke="none"/>
+            <ellipse class="blink" cx="250" cy="275" rx="7" ry="12" fill="#15110f" stroke="none"/>
+          </g>
+          <g class="bob-b" stroke="#15110f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+            <circle cx="696" cy="286" r="22" fill="#f7dcba"/>
+            <path d="M604,182 C590,128 650,112 660,142 C642,128 620,144 624,178" fill="#dcc6f5"/>
+            <ellipse cx="590" cy="292" rx="108" ry="118" fill="#f7dcba" stroke="none"/>
+            <g clip-path="url(#eun-head)">
+              <path d="M470,320 L470,160 L712,160 L712,320 L688,320 Q694,268 684,252 Q668,276 648,250 Q636,226 612,246 Q594,272 578,246 Q564,222 540,242 Q522,268 504,244 Q494,232 486,256 Q484,290 492,320 Z" fill="#dcc6f5"/>
+            </g>
+            <ellipse cx="590" cy="292" rx="108" ry="118" fill="none"/>
+            <path d="M550,262 q8,-12 16,0 M616,262 q8,-12 16,0" fill="none" stroke-width="4"/>
+            <ellipse class="blink blink-late" cx="558" cy="280" rx="7" ry="11" fill="#15110f" stroke="none"/>
+            <ellipse class="blink blink-late" cx="624" cy="280" rx="7" ry="11" fill="#15110f" stroke="none"/>
+          </g>
+          <g stroke="#15110f" stroke-width="5" stroke-linejoin="round" stroke-linecap="round">
+            <path class="sparkle" d="M352,150 v-22 M341,139 h22 M446,142 v-18 M437,133 h18" fill="none" stroke="#3c66aa" stroke-width="4"/>
+            <path class="sparkle sparkle-2" d="M400,128 v-26 M387,115 h26" fill="none" stroke="#3c66aa" stroke-width="4"/>
+            <path d="M346,250 Q348,176 400,166 Q452,176 454,250 Z" fill="#ffffff"/>
+            <path d="M372,206 q6,-6 12,0 M410,196 q6,-6 12,0 M392,230 q6,-6 12,0" fill="none" stroke="#9cc3ea" stroke-width="4"/>
+            <circle cx="388" cy="178" r="7" fill="#8a2c3c" stroke-width="3"/>
+            <circle cx="404" cy="170" r="7" fill="#8a2c3c" stroke-width="3"/>
+            <circle cx="414" cy="182" r="7" fill="#8a2c3c" stroke-width="3"/>
+            <circle cx="397" cy="186" r="6" fill="#8a2c3c" stroke-width="3"/>
+            <path d="M336,248 H464 Q458,292 400,296 Q342,292 336,248 Z" fill="#dcebfa"/>
+            <path d="M350,262 H450" fill="none" stroke="#3c66aa" stroke-width="4"/>
+          </g>
+          <g stroke="#15110f" stroke-width="6" stroke-linejoin="round">
+            <rect x="-10" y="296" width="820" height="110" fill="#f7bfd4"/>
+            <rect x="-10" y="296" width="820" height="20" fill="#e84a8a"/>
+            <g transform="rotate(-4 400 352)">
+              <rect x="318" y="328" width="164" height="48" rx="8" fill="#fffdf8" stroke-width="5"/>
+              <text x="400" y="362" text-anchor="middle" font-family="Gaegu, 'Comic Sans MS', cursive" font-weight="700" font-size="30" fill="#15110f" stroke="none">open soon!</text>
+            </g>
+          </g>
+        </svg>
+      </div>
+
+      <h1>Coming soon!</h1>
+      <p class="tagline">Eun and Junho are getting things ready. Something <strong>flippin' funny</strong>, <strong>flippin' wholesome</strong> and <strong>flippin' Christian</strong> is on its way.</p>
+      <a class="cta" href="#play">Play solitaire while you wait ↓</a>
+    </section>
+
+    <section id="play" class="play" aria-labelledby="play-title">
+      <div class="section-head">
+        <h2 id="play-title">Rosy Bingsoo Solitaire</h2>
+        <p>Win a game to earn coins, then spend them to unlock issues of the series.</p>
+      </div>
+
+      <div class="table">
+        <div class="hud">
+          <div class="hud-group">
+            <button type="button" class="btn" data-act="new">New game</button>
+            <button type="button" class="btn" data-act="undo">Undo</button>
+            <div class="seg" role="group" aria-label="Cards to draw">
+              <button type="button" class="seg-btn" data-draw="1" aria-pressed="true">Draw 1</button>
+              <button type="button" class="seg-btn" data-draw="3" aria-pressed="false">Draw 3</button>
+            </div>
+          </div>
+          <div class="hud-group stats" aria-live="off">
+            <span>Moves <b class="moves">0</b></span>
+            <span>Time <b class="time">0:00</b></span>
+          </div>
+        </div>
+        <div class="board" id="board" aria-label="Solitaire table"></div>
+        <button type="button" class="btn btn-finish" data-act="finish" hidden>Finish it! ✨</button>
+      </div>
+      <p class="howto">Tap a card to send it where it fits, or drag it. Build down the table in alternating colours (pink and blue), and build each suit up from Ace to King on the four spots at the top right.</p>
+    </section>
+
+    <section id="issues" class="issues" aria-labelledby="issues-title">
+      <div class="section-head">
+        <h2 id="issues-title">Unlock the series</h2>
+        <p>Each win earns <b>100 coins</b> (<b>150</b> in Draw 3), plus a <b>25 coin</b> bonus if you finish in under 5 minutes.</p>
+      </div>
+      <div class="issue-grid" id="issue-grid"></div>
+      <p class="fine">Coins and unlocks are saved in this browser on this device.</p>
+    </section>
   </main>
+
   <footer>Peace be with you. &middot; &copy; <span class="year">2026</span> Totally Normal Christians</footer>
-  <script>document.querySelector('.year').textContent = new Date().getFullYear();</script>
+
+  <dialog class="win" id="win-dialog" aria-labelledby="win-title">
+    <div class="win-faces" aria-hidden="true">
+      <svg><use href="#p-junho"/></svg>
+      <svg><use href="#p-eun"/></svg>
+      <svg><use href="#p-jang"/></svg>
+    </div>
+    <h2 id="win-title">You did it!</h2>
+    <p class="win-quote">"Never tell anyone about this." – Eun</p>
+    <p class="win-coins"><svg aria-hidden="true"><use href="#coin"/></svg> <span class="win-amount">+100</span> coins</p>
+    <p class="win-detail"></p>
+    <div class="win-actions">
+      <button type="button" class="btn btn-primary" data-act="again">Play again</button>
+      <a class="btn" href="#issues" data-act="shop">Spend coins</a>
+    </div>
+  </dialog>
+
+  <div class="toast" role="status" aria-live="polite"></div>
+
+  <script src="/solitaire.js" defer></script>
 </body>
 </html>
