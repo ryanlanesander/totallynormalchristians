@@ -2,31 +2,9 @@
 (() => {
   'use strict';
 
-  // ---------- Content ----------
-  const ISSUES = [
-    {
-      id: 'issue-1', no: 1, cost: 0, // free to read
-      refund: 100, // what Issue 1 used to cost; repaid once to anyone who bought it
-      title: 'Patience at the Puddle',
-      cover: 'p-eun',
-      blurb: 'Eun is one crack of the pepper mill away from the feather of her dreams. Then Junho shows up.',
-      // Read on WEBTOON for now. Later this can point to pages hosted on this site.
-      link: 'https://www.webtoons.com/en/canvas/totally-normal-christians/patience-at-the-puddle-cute-lil-birdy-one/viewer?title_no=1029581&episode_no=2&readingLanguageCode=en',
-      linkLabel: 'Read it on WEBTOON'
-    },
-    {
-      id: 'issue-2', no: 2, cost: 200,
-      title: 'Sharing a Sandwich',
-      cover: 'p-junho',
-      blurb: 'One sandwich. Two kind kids. Three thousand seven hundred and sixty-four hungry neighbours.'
-    },
-    {
-      id: 'issue-3', no: 3, cost: 300,
-      title: 'Perpetual Cat Power in the Ice Shaver',
-      cover: 'bingsoo',
-      blurb: 'How does the ice shaver at the bingsoo shop actually work? Eun knows. Junho is about to find out.'
-    }
-  ];
+  const { load, save, wallet, saveWallet, addCoins, randInt, svgUse, coinShower, reduceMotion, $, $$ } = window.TNC;
+  const GAME_KEY = 'tnc.solitaire.v1';
+
   const WIN_LINES = [
     ['"Never tell anyone about this."', 'Eun'],
     ['"We did it!! Wait, what did we do?"', 'Junho'],
@@ -35,45 +13,11 @@
     ['"Can we play again? Can we? Can we?"', 'Junho']
   ];
 
-  // ---------- Storage (all reads and writes are guarded) ----------
-  const GAME_KEY = 'tnc.solitaire.v1';
-  const WALLET_KEY = 'tnc.wallet.v1';
-  const load = (key, fallback) => {
-    try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : fallback; } catch (e) { return fallback; }
-  };
-  const save = (key, value) => {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage unavailable */ }
-  };
-
-  const wallet = Object.assign({ coins: 0, wins: 0, unlocked: [] }, load(WALLET_KEY, {}));
-  if (!Array.isArray(wallet.unlocked)) wallet.unlocked = [];
-  const saveWallet = () => save(WALLET_KEY, wallet);
-  // Issues that became free: give back what early players paid, once.
-  if (!Array.isArray(wallet.refunded)) wallet.refunded = [];
-  ISSUES.forEach((iss) => {
-    if (iss.refund && wallet.unlocked.includes(iss.id) && !wallet.refunded.includes(iss.id)) {
-      wallet.coins += iss.refund;
-      wallet.refunded.push(iss.id);
-      saveWallet();
-    }
-  });
-  const isUnlocked = (iss) => iss.cost === 0 || wallet.unlocked.includes(iss.id);
-
   // ---------- Cards ----------
   const RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
   const SUIT_NAME = ['spades', 'hearts', 'diamonds', 'clubs'];
   const FACE = { 11: ['p-junho', 'Junho'], 12: ['p-eun', 'Eun'], 13: ['p-jang', 'Jang'] };
   const isPink = (s) => s === 1 || s === 2;
-
-  function randInt(n) {
-    if (window.crypto && crypto.getRandomValues) {
-      const a = new Uint32Array(1);
-      const limit = Math.floor(0x100000000 / n) * n;
-      do { crypto.getRandomValues(a); } while (a[0] >= limit);
-      return a[0] % n;
-    }
-    return Math.floor(Math.random() * n);
-  }
 
   function freshDeal(drawCount) {
     const deck = [];
@@ -255,14 +199,11 @@
     if (!state.paid) {
       reward = state.drawCount === 3 ? 150 : 100;
       bonus = state.elapsed < 300 ? 25 : 0;
-      wallet.coins += reward + bonus;
       wallet.wins += 1;
       state.paid = true;
-      saveWallet();
+      addCoins(reward + bonus);
     }
     commit();
-    renderWallet(true);
-    renderShop();
     showWin(reward, bonus);
   }
 
@@ -270,14 +211,6 @@
   const board = document.getElementById('board');
   const els = new Map();
   const slots = {};
-  const $ = (sel, root = document) => root.querySelector(sel);
-  const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-  const reduceMotion = () => window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  function svgUse(id, cls) {
-    return `<svg class="${cls}" viewBox="0 0 100 100" aria-hidden="true"><use href="#${id}"/></svg>`;
-  }
-
   function cardLabel(c) {
     const r = c.r === 1 ? 'Ace' : c.r > 10 ? FACE[c.r][1] + ' (' + RANK[c.r] + ')' : RANK[c.r];
     return r + ' of ' + SUIT_NAME[c.s];
@@ -350,6 +283,7 @@
   }
 
   function render() {
+    if (!board.clientWidth) return; // tab hidden; the resize observer re-renders when it shows
     layout();
     const { cw, ch, y0 } = L;
     const rects = {};
@@ -430,98 +364,18 @@
     $('[data-act="finish"]').hidden = !canAutoFinish();
   }
 
-  function renderWallet(bump) {
-    $$('.coin-count').forEach((n) => { n.textContent = wallet.coins; });
-    if (bump) {
-      const pill = $('.coin-pill');
-      pill.classList.remove('bump');
-      void pill.offsetWidth;
-      pill.classList.add('bump');
-    }
-  }
-
   function commit() {
     save(GAME_KEY, state);
     render();
     renderHud();
   }
 
-  // ---------- Shop ----------
-  function renderShop() {
-    const grid = document.getElementById('issue-grid');
-    grid.innerHTML = '';
-    ISSUES.forEach((iss) => {
-      const unlocked = isUnlocked(iss);
-      const card = document.createElement('article');
-      card.className = 'issue' + (unlocked ? '' : ' locked');
-      const short = iss.cost - wallet.coins;
-      const soon = !iss.link;
-      const unlockedBody = iss.link
-        ? '<p>' + iss.blurb + '</p>' +
-          '<a class="btn btn-primary" href="' + iss.link + '" target="_blank" rel="noopener">' + iss.linkLabel + ' ↗</a>'
-        : '<p>' + iss.blurb + '</p><p><b>Unlocked!</b> This issue is coming soon, and it will be ready to read here as soon as it’s finished.</p>' +
-          '<span class="badge">✓ Unlocked</span>';
-      card.innerHTML =
-        '<div class="issue-cover">' +
-          '<span class="issue-no">Issue #' + iss.no + '</span>' +
-          svgUse(iss.cover, 'cover-art') +
-          (unlocked ? '' : '<div class="lock"><span>🔒 Locked</span></div>') +
-        '</div>' +
-        '<div class="issue-body">' +
-          '<h3>' + iss.title + '</h3>' +
-          (soon ? '<span class="soon">Coming soon</span>' : '<span class="soon out">Out now' + (iss.cost === 0 ? ' · Free' : '') + '</span>') +
-          (unlocked
-            ? unlockedBody
-            : '<p>' + (short > 0 ? 'You need ' + short + ' more coins.' : 'You have enough coins!') + '</p>' +
-              '<button type="button" class="btn btn-primary" data-unlock="' + iss.id + '"' + (short > 0 ? ' disabled' : '') + '>' +
-                'Unlock for ' + svgUse('coin', '') + ' ' + iss.cost + '</button>') +
-        '</div>';
-      grid.appendChild(card);
-    });
-  }
-
-  function unlock(id) {
-    const iss = ISSUES.find((i) => i.id === id);
-    if (!iss || isUnlocked(iss)) return;
-    if (wallet.coins < iss.cost) { toast('Not enough coins yet. Win a game!'); return; }
-    wallet.coins -= iss.cost;
-    wallet.unlocked.push(id);
-    saveWallet();
-    renderWallet(true);
-    renderShop();
-    toast('Issue #' + iss.no + ' unlocked! 🎉');
-  }
-
   // ---------- Feedback ----------
-  let toastTimer;
-  function toast(msg) {
-    const t = $('.toast');
-    t.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2400);
-  }
-
   function nope(el) {
     if (!el) return;
     el.classList.remove('nope');
     void el.offsetWidth;
     el.classList.add('nope');
-  }
-
-  function coinShower() {
-    if (reduceMotion()) return;
-    for (let i = 0; i < 28; i++) {
-      const c = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      c.setAttribute('class', 'coin-drop');
-      c.setAttribute('viewBox', '0 0 100 100');
-      c.innerHTML = '<use href="#coin"/>';
-      c.style.left = Math.random() * 100 + 'vw';
-      c.style.animationDuration = 1.6 + Math.random() * 1.4 + 's';
-      c.style.animationDelay = Math.random() * 0.6 + 's';
-      document.body.appendChild(c);
-      setTimeout(() => c.remove(), 3800);
-    }
   }
 
   function showWin(reward, bonus) {
@@ -565,6 +419,10 @@
     if (state.won || finishing || e.button > 0) return;
     const el = e.target.closest('.card, .slot');
     if (!el) return;
+    // A tap on the stock's spot always draws, even if a card is still sliding over it.
+    const br = board.getBoundingClientRect();
+    const bx = e.clientX - br.left, by = e.clientY - br.top;
+    if (bx >= colX(0) && bx <= colX(0) + L.cw && by >= 0 && by <= L.ch) { drawStock(); return; }
     const ref = el.dataset.pile;
     if (el.classList.contains('slot')) {
       if (ref === 's') drawStock();
@@ -633,9 +491,8 @@
   }
 
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-act], [data-draw], [data-unlock]');
-    if (!b) return;
-    if (b.dataset.unlock) { unlock(b.dataset.unlock); return; }
+    const b = e.target.closest('[data-act], [data-draw]');
+    if (!b || !b.closest('#play-solitaire, #win-dialog')) return;
     if (b.dataset.draw) {
       const n = +b.dataset.draw;
       if (n !== state.drawCount) newGame(n);
@@ -660,12 +517,8 @@
   }, 1000);
 
   // ---------- Boot ----------
-  const yearEl = $('.year');
-  if (yearEl) yearEl.textContent = new Date().getFullYear();
   buildBoard();
   commit();
-  renderWallet(false);
-  renderShop();
   if ('ResizeObserver' in window) new ResizeObserver(() => render()).observe(board);
   else window.addEventListener('resize', render);
   window.addEventListener('pagehide', () => save(GAME_KEY, state));

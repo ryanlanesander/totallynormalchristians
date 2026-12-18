@@ -2,12 +2,17 @@
 
 The website for [totallynormalchristians.com](https://totallynormalchristians.com). A plain static site with no build step: edit the files, push to `main`, and Vercel publishes it.
 
-- `index.html`: the coming soon page, the drawings (suits, character portraits, bingsoo, coin) and the page layout.
-- `styles.css`: all styling.
-- `solitaire.js`: Rosy Bingsoo Solitaire (Klondike, Draw 1 or Draw 3), the coin wallet and the issue shop.
+- `index.html`: the coming soon page, the drawings (suits, character portraits, toppings, bingsoo, coin) and the page layout.
+- `styles.css`: all styling, including the skins (the `[data-skin="..."]` blocks near the top).
+- `common.js`: shared helpers: the coin wallet, saving, pop-up messages, the coin shower, skins and the game tabs.
+- `shop.js`: the issue shop and the skin shop (`ISSUES` and `SKINS` lists at the top).
+- `solitaire.js`: Rosy Bingsoo Solitaire (Klondike, Draw 1 or Draw 3).
+- `rush.js`: Bingsoo Rush, a 60-second game of building customers' bingsoo orders from the bottom up.
 
 ## Coins and issues
 
-- A win pays 100 coins (150 in Draw 3), plus 25 if finished in under 5 minutes.
+- A solitaire win pays 100 coins (150 in Draw 3), plus 25 if finished in under 5 minutes.
+- Bingsoo Rush pays 5 coins per bowl, plus 20 for serving 12 or more in a round.
+- Skins cost 75 to 150 coins; Sunny Shop is free. Players can preview any skin before buying.
 - Issues and their prices are the `ISSUES` list at the top of `solitaire.js`. Issue 1 is free (`cost: 0`) and links to WEBTOON; Issues 2 and 3 are coming soon.
 - Coins, unlocks and the game in progress are saved in the player's browser (`localStorage`). Nothing is stored on a server, so they don't carry across devices and a determined player could edit them.

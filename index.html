@@ -16,6 +16,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Gaegu:wght@700&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/styles.css">
+  <script>try{var w=JSON.parse(localStorage.getItem('tnc.wallet.v1')||'{}');if(w&&typeof w.skin==='string')document.documentElement.dataset.skin=w.skin}catch(e){}</script>
 </head>
 <body>
   <!-- Shared drawings: suits, character portraits, bingsoo, coin -->
@@ -43,6 +44,13 @@
         <circle cx="50" cy="50" r="28" fill="none" stroke="#c98d12" stroke-width="6"/>
         <path d="M50,36 V64 M38,48 H62" stroke="#c98d12" stroke-width="8" stroke-linecap="round"/>
       </symbol>
+
+      <symbol id="t-ice" viewBox="0 0 100 100"><g stroke="#15110f" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><path d="M12,74 Q14,28 50,20 Q86,28 88,74 Z" fill="#ffffff"/><path d="M32,54 q6,-6 12,0 M56,44 q6,-6 12,0" fill="none" stroke="#9cc3ea" stroke-width="5"/></g></symbol>
+      <symbol id="t-beans" viewBox="0 0 100 100"><g fill="#8a2c3c" stroke="#15110f" stroke-width="4"><ellipse cx="34" cy="44" rx="14" ry="11"/><ellipse cx="64" cy="38" rx="14" ry="11"/><ellipse cx="50" cy="62" rx="14" ry="11"/><ellipse cx="76" cy="64" rx="13" ry="10"/><ellipse cx="24" cy="70" rx="13" ry="10"/></g><g fill="#ffffff" opacity="0.7"><circle cx="30" cy="40" r="3"/><circle cx="60" cy="34" r="3"/><circle cx="46" cy="58" r="3"/></g></symbol>
+      <symbol id="t-straw" viewBox="0 0 100 100"><g stroke="#15110f" stroke-width="5" stroke-linejoin="round"><path d="M50,92 C20,72 12,42 26,32 C36,24 46,30 50,34 C54,30 64,24 74,32 C88,42 80,72 50,92 Z" fill="#e8455a"/><path d="M32,30 L50,12 L68,30 Q50,38 32,30 Z" fill="#5bb04f"/></g><g fill="#ffe27a"><ellipse cx="38" cy="50" rx="2.5" ry="4"/><ellipse cx="60" cy="48" rx="2.5" ry="4"/><ellipse cx="50" cy="64" rx="2.5" ry="4"/><ellipse cx="34" cy="66" rx="2.5" ry="4"/><ellipse cx="66" cy="66" rx="2.5" ry="4"/></g></symbol>
+      <symbol id="t-mango" viewBox="0 0 100 100"><g stroke="#15110f" stroke-width="5" stroke-linejoin="round"><path d="M50,14 L84,30 L50,46 L16,30 Z" fill="#ffd36e"/><path d="M16,30 L50,46 L50,86 L16,70 Z" fill="#f6b733"/><path d="M50,46 L84,30 L84,70 L50,86 Z" fill="#e89a1c"/></g></symbol>
+      <symbol id="t-tteok" viewBox="0 0 100 100"><g stroke="#15110f" stroke-width="5"><rect x="12" y="36" width="44" height="44" rx="14" fill="#ffffff"/><rect x="44" y="22" width="44" height="44" rx="14" fill="#f7bfd4"/></g><g fill="#15110f"><circle cx="30" cy="58" r="2.5"/><circle cx="38" cy="64" r="2.5"/><circle cx="62" cy="42" r="2.5"/><circle cx="70" cy="48" r="2.5"/></g></symbol>
+      <symbol id="t-milk" viewBox="0 0 100 100"><g stroke="#15110f" stroke-width="5" stroke-linejoin="round"><path d="M50,10 C66,34 80,50 80,64 A30,30 0 0 1 20,64 C20,50 34,34 50,10 Z" fill="#fff6dc"/></g><path d="M36,62 q2,12 12,16" fill="none" stroke="#f6c445" stroke-width="5" stroke-linecap="round"/></symbol>
 
       <clipPath id="clip-junho"><ellipse cx="50" cy="60" rx="32" ry="31"/></clipPath>
       <clipPath id="clip-eun"><ellipse cx="50" cy="60" rx="32" ry="31"/></clipPath>
@@ -191,15 +199,21 @@
 
       <h1>Coming soon!</h1>
       <p class="tagline">Eun and Junho are getting things ready. Something <strong>flippin' funny</strong>, <strong>flippin' wholesome</strong> and <strong>flippin' Christian</strong> is on its way.</p>
-      <a class="cta" href="#play">Play solitaire while you wait ↓</a>
+      <a class="cta" href="#play">Play while you wait ↓</a>
     </section>
 
     <section id="play" class="play" aria-labelledby="play-title">
       <div class="section-head">
-        <h2 id="play-title">Rosy Bingsoo Solitaire</h2>
-        <p>Win a game to earn coins, then spend them to unlock issues of the series.</p>
+        <h2 id="play-title">Play while you wait</h2>
+        <p>Earn coins in either game, then spend them on issues of the series and new looks for the site.</p>
       </div>
 
+      <div class="tabs" role="tablist" aria-label="Games">
+        <button type="button" role="tab" id="tab-solitaire" aria-controls="play-solitaire" aria-selected="true" data-tab="play-solitaire">🃏 Solitaire</button>
+        <button type="button" role="tab" id="tab-rush" aria-controls="play-rush" aria-selected="false" tabindex="-1" data-tab="play-rush">🍧 Bingsoo Rush</button>
+      </div>
+
+      <div class="game-panel" id="play-solitaire" role="tabpanel" aria-labelledby="tab-solitaire">
       <div class="table">
         <div class="hud">
           <div class="hud-group">
@@ -219,15 +233,61 @@
         <button type="button" class="btn btn-finish" data-act="finish" hidden>Finish it! ✨</button>
       </div>
       <p class="howto">Tap a card to send it where it fits, or drag it. Build down the table in alternating colours (pink and blue), and build each suit up from Ace to King on the four spots at the top right.</p>
+      </div>
+
+      <div class="game-panel" id="play-rush" role="tabpanel" aria-labelledby="tab-rush" hidden>
+        <div class="rush">
+          <div class="rush-hud">
+            <span>Served <b class="rush-served">0</b></span>
+            <span class="rush-clock">Time <b class="rush-time">60</b>s</span>
+            <span>Best <b class="rush-best">0</b></span>
+          </div>
+          <div class="rush-stage">
+            <div class="customer">
+              <svg class="cust-face" viewBox="0 0 100 100" aria-hidden="true"><use href="#p-junho"/></svg>
+              <div class="ticket" aria-live="polite">
+                <p class="ticket-line"></p>
+                <p class="ticket-name">Junho wants:</p>
+                <ol class="ticket-items"></ol>
+                <p class="ticket-hint">Bottom first ↓</p>
+              </div>
+            </div>
+            <div class="bowl-wrap">
+              <svg class="bowl" viewBox="0 0 200 220" role="img" aria-label="Your bingsoo bowl">
+                <g class="bowl-layers"></g>
+                <path d="M24,166 H176 Q170,214 100,216 Q30,214 24,166 Z" fill="#dcebfa" stroke="#15110f" stroke-width="5" stroke-linejoin="round"/>
+                <path d="M44,184 H156" stroke="#3c66aa" stroke-width="5" stroke-linecap="round"/>
+              </svg>
+              <span class="rush-pop" aria-hidden="true"></span>
+            </div>
+          </div>
+          <div class="toppings" role="group" aria-label="Toppings"></div>
+          <div class="rush-overlay">
+            <h3>Bingsoo Rush!</h3>
+            <p>Customers are lining up at Rosy Bingsoo. Build each bowl <b>from the bottom up</b>, in the order on the ticket. You have 60 seconds, and mistakes cost 2.</p>
+            <p>Every bowl earns <b>5 coins</b>, plus a <b>20 coin</b> bonus for serving 12 or more.</p>
+            <button type="button" class="btn btn-primary" data-rush="start">Start the rush</button>
+            <p class="keys">On a keyboard, keys 1–6 add toppings.</p>
+          </div>
+        </div>
+      </div>
     </section>
 
     <section id="issues" class="issues" aria-labelledby="issues-title">
       <div class="section-head">
         <h2 id="issues-title">Unlock the series</h2>
-        <p>Each win earns <b>100 coins</b> (<b>150</b> in Draw 3), plus a <b>25 coin</b> bonus if you finish in under 5 minutes.</p>
+        <p>A solitaire win earns <b>100 coins</b> (<b>150</b> in Draw 3), plus <b>25</b> if you finish in under 5 minutes. Every bowl in Bingsoo Rush earns <b>5</b>.</p>
       </div>
       <div class="issue-grid" id="issue-grid"></div>
-      <p class="fine">Coins and unlocks are saved in this browser on this device.</p>
+    </section>
+
+    <section id="skins" class="issues" aria-labelledby="skins-title">
+      <div class="section-head">
+        <h2 id="skins-title">Site skins</h2>
+        <p>Give the whole site a new look. Preview any skin for free, then unlock it with coins to keep it.</p>
+      </div>
+      <div class="skin-grid" id="skin-grid"></div>
+      <p class="fine">Coins, unlocks and skins are saved in this browser on this device.</p>
     </section>
   </main>
 
@@ -251,6 +311,9 @@
 
   <div class="toast" role="status" aria-live="polite"></div>
 
+  <script src="/common.js" defer></script>
+  <script src="/shop.js" defer></script>
   <script src="/solitaire.js" defer></script>
+  <script src="/rush.js" defer></script>
 </body>
 </html>
