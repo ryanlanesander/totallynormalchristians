@@ -9,5 +9,5 @@ The website for [totallynormalchristians.com](https://totallynormalchristians.co
 ## Coins and issues
 
 - A win pays 100 coins (150 in Draw 3), plus 25 if finished in under 5 minutes.
-- Issues and their prices are the `ISSUES` list at the top of `solitaire.js`.
+- Issues and their prices are the `ISSUES` list at the top of `solitaire.js`. Issue 1 is free (`cost: 0`) and links to WEBTOON; Issues 2 and 3 are coming soon.
 - Coins, unlocks and the game in progress are saved in the player's browser (`localStorage`). Nothing is stored on a server, so they don't carry across devices and a determined player could edit them.

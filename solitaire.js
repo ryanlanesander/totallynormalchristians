@@ -5,7 +5,8 @@
   // ---------- Content ----------
   const ISSUES = [
     {
-      id: 'issue-1', no: 1, cost: 100,
+      id: 'issue-1', no: 1, cost: 0, // free to read
+      refund: 100, // what Issue 1 used to cost; repaid once to anyone who bought it
       title: 'Patience at the Puddle',
       cover: 'p-eun',
       blurb: 'Eun is one crack of the pepper mill away from the feather of her dreams. Then Junho shows up.',
@@ -47,6 +48,16 @@
   const wallet = Object.assign({ coins: 0, wins: 0, unlocked: [] }, load(WALLET_KEY, {}));
   if (!Array.isArray(wallet.unlocked)) wallet.unlocked = [];
   const saveWallet = () => save(WALLET_KEY, wallet);
+  // Issues that became free: give back what early players paid, once.
+  if (!Array.isArray(wallet.refunded)) wallet.refunded = [];
+  ISSUES.forEach((iss) => {
+    if (iss.refund && wallet.unlocked.includes(iss.id) && !wallet.refunded.includes(iss.id)) {
+      wallet.coins += iss.refund;
+      wallet.refunded.push(iss.id);
+      saveWallet();
+    }
+  });
+  const isUnlocked = (iss) => iss.cost === 0 || wallet.unlocked.includes(iss.id);
 
   // ---------- Cards ----------
   const RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
@@ -440,7 +451,7 @@
     const grid = document.getElementById('issue-grid');
     grid.innerHTML = '';
     ISSUES.forEach((iss) => {
-      const unlocked = wallet.unlocked.includes(iss.id);
+      const unlocked = isUnlocked(iss);
       const card = document.createElement('article');
       card.className = 'issue' + (unlocked ? '' : ' locked');
       const short = iss.cost - wallet.coins;
@@ -458,7 +469,7 @@
         '</div>' +
         '<div class="issue-body">' +
           '<h3>' + iss.title + '</h3>' +
-          (soon ? '<span class="soon">Coming soon</span>' : '<span class="soon out">Out now</span>') +
+          (soon ? '<span class="soon">Coming soon</span>' : '<span class="soon out">Out now' + (iss.cost === 0 ? ' · Free' : '') + '</span>') +
           (unlocked
             ? unlockedBody
             : '<p>' + (short > 0 ? 'You need ' + short + ' more coins.' : 'You have enough coins!') + '</p>' +
@@ -471,7 +482,7 @@
 
   function unlock(id) {
     const iss = ISSUES.find((i) => i.id === id);
-    if (!iss || wallet.unlocked.includes(id)) return;
+    if (!iss || isUnlocked(iss)) return;
     if (wallet.coins < iss.cost) { toast('Not enough coins yet. Win a game!'); return; }
     wallet.coins -= iss.cost;
     wallet.unlocked.push(id);
