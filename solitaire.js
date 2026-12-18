@@ -32,21 +32,32 @@
   const FACE = { 11: ['p-junho', 'Junho'], 12: ['p-eun', 'Eun'], 13: ['p-jang', 'Jang'] };
   const isPink = (s) => s === 1 || s === 2;
 
+  // Every deal comes from deals-data.js: seeds that tools/find-deals.js has proven winnable.
+  // Recently played seeds are skipped so players don't see repeats.
+  const RECENT_KEY = 'tnc.solitaire.recent';
+  function pickSeed(drawCount) {
+    const pool = (window.TNC_DEALS && window.TNC_DEALS[drawCount]) || [];
+    if (!pool.length) return randInt(0xffffffff); // fallback only if the deal list failed to load
+    const recent = load(RECENT_KEY, {});
+    let seen = Array.isArray(recent[drawCount]) ? recent[drawCount] : [];
+    let options = pool.filter((x) => !seen.includes(x));
+    if (!options.length) { seen = []; options = pool; }
+    const seed = options[randInt(options.length)];
+    seen.push(seed);
+    recent[drawCount] = seen.slice(-Math.min(150, pool.length - 1));
+    save(RECENT_KEY, recent);
+    return seed;
+  }
+
   function freshDeal(drawCount) {
-    const deck = [];
-    for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) deck.push({ id: s * 13 + r, s, r, up: false });
-    for (let i = deck.length - 1; i > 0; i--) { const j = randInt(i + 1); [deck[i], deck[j]] = [deck[j], deck[i]]; }
-    const tableau = [];
-    for (let i = 0; i < 7; i++) {
-      const col = deck.splice(0, i + 1);
-      col[col.length - 1].up = true;
-      tableau.push(col);
-    }
+    const seed = pickSeed(drawCount);
+    const { stock, tableau } = window.TNC_DEAL.dealFromSeed(seed);
     return {
       v: 1,
       id: Date.now().toString(36) + randInt(1e6).toString(36),
+      seed,
       drawCount,
-      stock: deck,
+      stock,
       waste: [],
       foundations: [[], [], [], []],
       tableau,

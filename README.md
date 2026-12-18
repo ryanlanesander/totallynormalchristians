@@ -7,6 +7,7 @@ The website for [totallynormalchristians.com](https://totallynormalchristians.co
 - `common.js`: shared helpers: the coin wallet, saving, pop-up messages, the coin shower, skins and the game tabs.
 - `shop.js`: the issue shop and the skin shop (`ISSUES` and `SKINS` lists at the top).
 - `solitaire.js`: Rosy Bingsoo Solitaire (Klondike, Draw 1 or Draw 3).
+- `deal.js` and `deals-data.js`: every solitaire game is dealt from a numbered seed in `deals-data.js`, a list of deals that are proven winnable. `tools/find-deals.js` builds that list: a solver plays each candidate deal, and a separate referee replays the solver's moves with the game's rules and keeps the deal only if the replay finishes the game. To make a fresh list, run `node tools/find-deals.js 300` (about 6 minutes). The `tools/` folder isn't published to the site.
 - `rush.js`: Bingsoo Rush, a 60-second game of building customers' bingsoo orders from the bottom up.
 
 ## Coins and issues
