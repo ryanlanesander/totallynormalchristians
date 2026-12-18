@@ -2,7 +2,20 @@
 (() => {
   'use strict';
 
-  const { load, save, wallet, saveWallet, addCoins, randInt, svgUse, coinShower, reduceMotion, $, $$ } = window.TNC;
+  const { load, save, wallet, saveWallet, addCoins, randInt, svgUse, toast, coinShower, reduceMotion, $, $$ } = window.TNC;
+
+  // ---------- Sloth Meter ----------
+  // Tapping sends a card where it fits. A tap on a face-up card that has nowhere to go is a miss.
+  // After SLOTH_MAX misses, tapping is switched off for that game (dragging always works).
+  const SLOTH_MAX = 7;
+  const SLOTH_RATINGS = [
+    { upTo: 0, label: 'Fastidious and clean! Holy smokes!', bonus: 50 },
+    { upTo: 2, label: 'Sharp as a tack!', bonus: 25 },
+    { upTo: 4, label: 'Pretty tidy, friend.', bonus: 0 },
+    { upTo: 6, label: 'Getting a little sleepy there...', bonus: 0 },
+    { upTo: 7, label: 'U lazy, bro!', bonus: 0 }
+  ];
+  const slothRating = (misses) => SLOTH_RATINGS.find((r) => misses <= r.upTo) || SLOTH_RATINGS[SLOTH_RATINGS.length - 1];
   const GAME_KEY = 'tnc.solitaire.v1';
 
   const WIN_LINES = [
@@ -41,7 +54,8 @@
       elapsed: 0,
       started: false,
       won: false,
-      paid: false
+      paid: false,
+      misses: 0
     };
   }
 
@@ -56,6 +70,7 @@
   // ---------- Game state ----------
   let state = load(GAME_KEY, null);
   if (!validState(state) || state.won) state = freshDeal(state && (state.drawCount === 3) ? 3 : 1);
+  if (typeof state.misses !== 'number') state.misses = 0;
   let history = [];
 
   const pile = (ref) => {
@@ -195,16 +210,17 @@
   function checkWin() {
     if (state.won || !state.foundations.every((f) => f.length === 13)) return;
     state.won = true;
-    let reward = 0, bonus = 0;
+    let reward = 0, bonus = 0, sloth = 0;
     if (!state.paid) {
       reward = state.drawCount === 3 ? 150 : 100;
       bonus = state.elapsed < 300 ? 25 : 0;
+      sloth = slothRating(state.misses).bonus;
       wallet.wins += 1;
       state.paid = true;
-      addCoins(reward + bonus);
+      addCoins(reward + bonus + sloth);
     }
     commit();
-    showWin(reward, bonus);
+    showWin(reward, bonus, sloth);
   }
 
   // ---------- DOM ----------
@@ -362,6 +378,18 @@
     $('[data-act="undo"]').disabled = !history.length || state.won;
     $$('.seg-btn').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.draw === state.drawCount)));
     $('[data-act="finish"]').hidden = !canAutoFinish();
+    renderSloth();
+  }
+
+  function renderSloth() {
+    const left = Math.max(0, SLOTH_MAX - state.misses);
+    const meter = $('.sloth');
+    meter.classList.toggle('empty', left === 0);
+    $('.sloth-pips').innerHTML = Array.from({ length: SLOTH_MAX }, (_, i) => '<i class="' + (i < left ? 'on' : '') + '"></i>').join('');
+    meter.setAttribute('aria-label', 'Sloth meter: ' + left + ' of ' + SLOTH_MAX + ' missed taps left');
+    meter.title = left
+      ? left + ' missed tap' + (left === 1 ? '' : 's') + ' left. A tap on a card with nowhere to go uses one up. Dragging is always free.'
+      : 'Out of taps! Drag cards to move them for the rest of this game.';
   }
 
   function commit() {
@@ -378,11 +406,15 @@
     el.classList.add('nope');
   }
 
-  function showWin(reward, bonus) {
+  function showWin(reward, bonus, sloth) {
     const dlg = document.getElementById('win-dialog');
     const line = WIN_LINES[randInt(WIN_LINES.length)];
+    const rating = slothRating(state.misses);
     $('.win-quote', dlg).textContent = line[0] + ' – ' + line[1];
-    $('.win-amount', dlg).textContent = '+' + (reward + bonus);
+    $('.win-amount', dlg).textContent = '+' + (reward + bonus + sloth);
+    $('.win-sloth-label', dlg).textContent = rating.label;
+    $('.win-sloth-count', dlg).textContent =
+      state.misses + ' of ' + SLOTH_MAX + ' missed taps used' + (sloth ? ' · +' + sloth + ' tidy bonus!' : '');
     $('.win-detail', dlg).textContent =
       state.moves + ' moves in ' + fmtTime(state.elapsed) +
       (bonus ? ' · includes a ' + bonus + ' coin speed bonus!' : '') +
@@ -410,9 +442,22 @@
 
   function tap(ref, idx, el) {
     if (ref === 's') { drawStock(); return; }
+    const card = pile(ref)[idx];
+    if (!card || !card.up) return; // face-down cards: nothing to do, and no penalty
+    if (state.misses >= SLOTH_MAX) {
+      nope(el);
+      toast('🦥 Sloth meter is empty! Drag cards to move them.');
+      return;
+    }
     const to = autoTarget(ref, idx);
-    if (to) doMove(ref, idx, to);
-    else nope(el);
+    if (to) { doMove(ref, idx, to); return; }
+    state.misses++;
+    save(GAME_KEY, state);
+    renderSloth();
+    nope(el);
+    nope($('.sloth'));
+    if (state.misses === SLOTH_MAX) toast('🦥 That was your last miss! Tapping is off for this game. Drag to move cards.');
+    else if (state.misses === SLOTH_MAX - 2) toast('🦥 Careful! Only 2 missed taps left.');
   }
 
   board.addEventListener('pointerdown', (e) => {

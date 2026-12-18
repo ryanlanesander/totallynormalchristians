@@ -12,6 +12,7 @@ The website for [totallynormalchristians.com](https://totallynormalchristians.co
 ## Coins and issues
 
 - A solitaire win pays 100 coins (150 in Draw 3), plus 25 if finished in under 5 minutes.
+- Solitaire's Sloth Meter allows 7 missed taps (a tap on a face-up card with nowhere to go). After that, tapping is off for the game and cards must be dragged. A win with 0 misses adds 50 coins, 1–2 misses adds 25. Ratings and bonuses are `SLOTH_RATINGS` at the top of `solitaire.js`.
 - Bingsoo Rush pays 5 coins per bowl, plus 20 for serving 12 or more in a round.
 - Skins cost 75 to 150 coins; Sunny Shop is free. Players can preview any skin before buying.
 - Issues and their prices are the `ISSUES` list at the top of `solitaire.js`. Issue 1 is free (`cost: 0`) and links to WEBTOON; Issues 2 and 3 are coming soon.

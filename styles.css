@@ -675,3 +675,38 @@ footer { text-align: center; padding: 1rem 16px 2.5rem; font-size: 0.9375rem; co
 .skin-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: auto; padding-top: 0.25rem; }
 .skin-actions .btn svg { width: 1.2em; height: 1.2em; }
 .skin-actions .badge { margin-top: 0; }
+
+/* ---------- Sloth Meter ---------- */
+.sloth {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  padding: 0.2em 0.6em 0.2em 0.45em;
+  box-shadow: 2px 2px 0 var(--ink);
+  cursor: help;
+}
+.sloth-icon { font-size: 1.1rem; line-height: 1; }
+.sloth-pips { display: inline-flex; gap: 3px; }
+.sloth-pips i { width: 0.6rem; height: 0.85rem; border-radius: 3px; border: 2px solid var(--ink); background: transparent; }
+.sloth-pips i.on { background: #8fd18b; }
+.sloth.empty { background: #ffd9d9; }
+.sloth.empty .sloth-icon { filter: grayscale(0.6); }
+.sloth.nope { animation: nope 0.3s ease; }
+.win-sloth {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  background: #eef8ec;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  padding: 0.6rem 0.8rem;
+  margin: 0 0 1rem;
+}
+.win-sloth-title { font: 600 0.8125rem/1 Fredoka, sans-serif; color: var(--muted); }
+.win-sloth-label { font: 700 1.25rem/1.2 Fredoka, sans-serif; }
+.win-sloth-count { font-size: 0.875rem; color: var(--muted); }
