@@ -283,12 +283,13 @@
     wordList.innerHTML = deal.words.map((k, w) => {
       const word = H.WORDS[k];
       const done = state.done.includes(w);
-      return '<li class="wchip' + (done ? ' done' : '') + (w === lastSpelled ? ' fresh' : '') + '">' +
+      return '<li class="wchip' + (done ? ' done' : '') + (w === lastSpelled ? ' fresh' : '') + '" data-w="' + w + '">' +
         '<span class="w-ko" lang="ko">' + word.ko + '</span>' +
         '<span class="w-rom">' + word.rom + '</span>' +
         '<span class="w-en">' + word.en + '</span>' +
         (done ? '<span class="w-check" aria-label="spelled">✓</span>' : '') + '</li>';
     }).join('');
+    lastSpelled = null; // celebrate a word once, not on every later move
     $('.hg-done', root).textContent = state.done.length;
     $('.hg-total', root).textContent = deal.words.length;
     $('.hg-moves', root).textContent = state.moves;
@@ -302,6 +303,7 @@
 
   function commit() {
     save(GAME_KEY, state);
+    if (tipFor && !tipFor.isConnected) hideTip();
     render();
     renderWords();
   }
@@ -312,6 +314,74 @@
     void el.offsetWidth;
     el.classList.add('nope');
   }
+
+  // ---------- Word hint: which word does this block belong to? ----------
+  const tip = $('.hg-tip', root);
+  let tipFor = null, hoverTimer = 0, holdTimer = 0, tipHideTimer = 0;
+
+  function cardById(id) {
+    return [].concat(state.stock, state.waste, ...state.tableau).find((c) => c.id === id);
+  }
+
+  function showTip(el) {
+    const c = el && cardById(+el.dataset.id);
+    if (!c || !c.up || state.won) return;
+    clearTimeout(tipHideTimer);
+    const word = wordOf(c);
+    const b = H.blocks(word);
+    tip.innerHTML =
+      '<span class="tip-ko" lang="ko">' + b.map((s, k) => (k === c.i ? '<mark>' + s + '</mark>' : s)).join('') + '</span>' +
+      '<span class="tip-rom">' + word.syl.map((r, k) => (k === c.i ? '<mark>' + r + '</mark>' : r)).join('·') + '</span>' +
+      '<span class="tip-en">“' + word.en + '” · block ' + (c.i + 1) + ' of ' + b.length + '</span>';
+    tip.hidden = false;
+    const tr = root.querySelector('.hangeul-table').getBoundingClientRect();
+    const cr = el.getBoundingClientRect();
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let x = cr.left - tr.left + cr.width / 2 - tw / 2;
+    x = Math.max(6, Math.min(x, tr.width - tw - 6));
+    let y = cr.top - tr.top - th - 8;
+    tip.classList.toggle('below', y < 4);
+    if (y < 4) y = cr.top - tr.top + Math.min(cr.height, L.ch * 0.5) + 8;
+    tip.style.left = x + 'px';
+    tip.style.top = y + 'px';
+    $$('.wchip.hint', wordList).forEach((li) => li.classList.remove('hint'));
+    const chip = wordList.querySelector('[data-w="' + c.w + '"]');
+    if (chip) chip.classList.add('hint');
+    tipFor = el;
+  }
+
+  function hideTip(delay) {
+    clearTimeout(hoverTimer);
+    clearTimeout(holdTimer);
+    clearTimeout(tipHideTimer);
+    const go = () => {
+      tip.hidden = true;
+      tipFor = null;
+      $$('.wchip.hint', wordList).forEach((li) => li.classList.remove('hint'));
+    };
+    if (delay) tipHideTimer = setTimeout(go, delay); else go();
+  }
+
+  // Mouse: rest on a block for a moment.
+  board.addEventListener('pointerover', (e) => {
+    if (e.pointerType !== 'mouse' || drag) return;
+    const el = e.target.closest('.hcard.up');
+    if (!el || el === tipFor) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => showTip(el), 350);
+  });
+  board.addEventListener('pointerout', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    const from = e.target.closest('.hcard');
+    const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.hcard');
+    if (from && from !== to) hideTip();
+  });
+  // Keyboard: focusing a block shows its word.
+  board.addEventListener('focusin', (e) => {
+    const el = e.target.closest('.hcard.up');
+    if (el && el.matches(':focus-visible')) showTip(el); // keyboard focus only, not clicks
+  });
+  board.addEventListener('focusout', () => hideTip());
 
   // ---------- Input ----------
   function tap(ref, idx, el) {
@@ -335,13 +405,19 @@
     const ref = el.dataset.pile, idx = +el.dataset.idx;
     const g = grab(ref, idx);
     const cards = g ? pile(ref).slice(g.start).map((c) => els.get(c.id)) : [];
-    drag = { el, ref, idx, g, x: e.clientX, y: e.clientY, moved: false, cards, starts: cards.map((c) => [c._x, c._y]) };
+    drag = { el, ref, idx, g, x: e.clientX, y: e.clientY, moved: false, held: false, cards, starts: cards.map((c) => [c._x, c._y]) };
     board.setPointerCapture(e.pointerId);
+    hideTip();
+    if (e.pointerType !== 'mouse' && el.classList.contains('up')) {
+      const d = drag;
+      holdTimer = setTimeout(() => { if (drag === d && !d.moved) { d.held = true; showTip(el); } }, 450);
+    }
   });
   board.addEventListener('pointermove', (e) => {
     if (!drag || !drag.cards.length) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    if (!drag.moved) hideTip();
     drag.moved = true;
     drag.cards.forEach((el, k) => {
       el.classList.add('dragging');
@@ -353,6 +429,8 @@
     if (!drag) return;
     const d = drag;
     drag = null;
+    clearTimeout(holdTimer);
+    if (d.held) { hideTip(1400); return; } // a press-and-hold shows the word; it doesn't move the block
     if (!d.moved) { if (!cancelled) tap(d.ref, d.idx, d.el); return; }
     let best = null, area = 0;
     if (!cancelled) {
