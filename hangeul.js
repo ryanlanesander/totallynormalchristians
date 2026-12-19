@@ -283,13 +283,17 @@
     wordList.innerHTML = deal.words.map((k, w) => {
       const word = H.WORDS[k];
       const done = state.done.includes(w);
-      return '<li class="wchip' + (done ? ' done' : '') + (w === lastSpelled ? ' fresh' : '') + '" data-w="' + w + '">' +
+      return '<li><button type="button" class="wchip' + (done ? ' done' : '') + (w === lastSpelled ? ' fresh' : '') +
+        (w === mnemonicFor ? ' open' : '') + '" data-w="' + w + '" aria-expanded="' + (w === mnemonicFor) + '" aria-label="' +
+        word.ko + ', ' + word.en + (done ? ', spelled' : '') + '. Show a memory tip.">' +
+        '<span class="w-emoji" aria-hidden="true">' + word.emoji + '</span>' +
         '<span class="w-ko" lang="ko">' + word.ko + '</span>' +
         '<span class="w-rom">' + word.rom + '</span>' +
         '<span class="w-en">' + word.en + '</span>' +
-        (done ? '<span class="w-check" aria-label="spelled">✓</span>' : '') + '</li>';
+        (done ? '<span class="w-check" aria-hidden="true">✓</span>' : '') + '</button></li>';
     }).join('');
     lastSpelled = null; // celebrate a word once, not on every later move
+    if (mnemonicFor !== null) openMnemonic(mnemonicFor);
     $('.hg-done', root).textContent = state.done.length;
     $('.hg-total', root).textContent = deal.words.length;
     $('.hg-moves', root).textContent = state.moves;
@@ -315,6 +319,64 @@
     el.classList.add('nope');
   }
 
+  // ---------- Mnemonic card: click a word in the list ----------
+  const mnemonic = $('.hg-mnemonic', root);
+  let mnemonicFor = null;
+
+  function openMnemonic(w) {
+    const word = H.WORDS[deal.words[w]];
+    mnemonicFor = w;
+    mnemonic.innerHTML =
+      '<button type="button" class="mn-close" data-hg="mn-close" aria-label="Close">×</button>' +
+      '<span class="mn-emoji" aria-hidden="true">' + word.emoji + '</span>' +
+      '<span class="mn-ko" lang="ko">' + word.ko + '</span>' +
+      '<span class="mn-rom">' + word.syl.join('·') + '</span>' +
+      '<span class="mn-en">' + word.en + '</span>' +
+      '<p class="mn-tip"><b>💡 Memory tip:</b> ' + word.tip + '</p>';
+    mnemonic.hidden = false;
+    $$('.wchip', wordList).forEach((b) => {
+      const on = +b.dataset.w === w;
+      b.classList.toggle('open', on);
+      b.setAttribute('aria-expanded', String(on));
+    });
+    const tr = root.querySelector('.hangeul-table').getBoundingClientRect();
+    const chip = wordList.querySelector('[data-w="' + w + '"]');
+    const cr = chip.getBoundingClientRect();
+    const mw = mnemonic.offsetWidth;
+    let x = cr.left - tr.left + cr.width / 2 - mw / 2;
+    x = Math.max(6, Math.min(x, tr.width - mw - 6));
+    mnemonic.style.left = x + 'px';
+    // Sit below the whole list so every chip stays tappable; the arrow points at the chosen word.
+    mnemonic.style.top = (wordList.getBoundingClientRect().bottom - tr.top + 10) + 'px';
+    mnemonic.style.setProperty('--arrow-x', (cr.left - tr.left + cr.width / 2 - x) + 'px');
+  }
+
+  function closeMnemonic() {
+    if (mnemonicFor === null) return;
+    mnemonicFor = null;
+    mnemonic.hidden = true;
+    $$('.wchip.open', wordList).forEach((b) => { b.classList.remove('open'); b.setAttribute('aria-expanded', 'false'); });
+  }
+
+  wordList.addEventListener('click', (e) => {
+    const b = e.target.closest('.wchip');
+    if (!b) return;
+    const w = +b.dataset.w;
+    if (mnemonicFor === w) closeMnemonic(); else openMnemonic(w);
+  });
+  document.addEventListener('click', (e) => {
+    if (mnemonicFor === null || e.target.closest('.wchip') || (e.target.closest('.hg-mnemonic') && !e.target.closest('.mn-close'))) return;
+    closeMnemonic();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && mnemonicFor !== null) {
+      const w = mnemonicFor;
+      closeMnemonic();
+      const chip = wordList.querySelector('[data-w="' + w + '"]');
+      if (chip) chip.focus();
+    }
+  });
+
   // ---------- Word hint: which word does this block belong to? ----------
   const tip = $('.hg-tip', root);
   let tipFor = null, hoverTimer = 0, holdTimer = 0, tipHideTimer = 0;
@@ -330,6 +392,7 @@
     const word = wordOf(c);
     const b = H.blocks(word);
     tip.innerHTML =
+      '<span class="tip-emoji" aria-hidden="true">' + word.emoji + '</span>' +
       '<span class="tip-ko" lang="ko">' + b.map((s, k) => (k === c.i ? '<mark>' + s + '</mark>' : s)).join('') + '</span>' +
       '<span class="tip-rom">' + word.syl.map((r, k) => (k === c.i ? '<mark>' + r + '</mark>' : r)).join('·') + '</span>' +
       '<span class="tip-en">“' + word.en + '” · block ' + (c.i + 1) + ' of ' + b.length + '</span>';
@@ -460,6 +523,7 @@
     deal = H.dealFromSeed(state.seed);
     history = [];
     lastSpelled = null;
+    closeMnemonic();
     overlay.hidden = true;
     buildBoard();
     commit();
