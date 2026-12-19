@@ -710,3 +710,60 @@ footer { text-align: center; padding: 1rem 16px 2.5rem; font-size: 0.9375rem; co
 .win-sloth-title { font: 600 0.8125rem/1 Fredoka, sans-serif; color: var(--muted); }
 .win-sloth-label { font: 700 1.25rem/1.2 Fredoka, sans-serif; }
 .win-sloth-count { font-size: 0.875rem; color: var(--muted); }
+
+/* ---------- Bingsoo Tower ---------- */
+.stack-game {
+  position: relative;
+  background-color: var(--felt);
+  background-image: radial-gradient(rgba(255,255,255,0.1) 2px, transparent 2.5px);
+  background-size: 18px 18px;
+  border: 5px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 8px 8px 0 var(--shadow);
+  padding: clamp(12px, 2.5vw, 22px);
+  color: #fff;
+}
+.stack-lives { display: inline-flex; gap: 0.2rem; font-size: 1.25rem; line-height: 1; }
+.stack-lives span { color: rgba(255, 255, 255, 0.3); }
+.stack-lives span.on { color: #ff6f9c; text-shadow: 0 0 0 #15110f, 1px 1px 0 #15110f; }
+.stack-order { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.75rem; }
+.stack-face {
+  width: clamp(3.5rem, 11vw, 4.75rem);
+  height: clamp(3.5rem, 11vw, 4.75rem);
+  flex: none;
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+}
+.stack-ticket {
+  flex: 1;
+  min-width: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  box-shadow: 3px 3px 0 var(--ink);
+  padding: 0.5rem 0.75rem 0.6rem;
+}
+.stack-ticket p { margin: 0; }
+.stack-line { font-family: Gaegu, cursive; font-weight: 700; font-size: 1.125rem; line-height: 1.2; }
+.stack-want { font: 600 0.9375rem/1.3 Fredoka, sans-serif; color: var(--muted); }
+.stack-want b { color: var(--ink); }
+.stack-progress { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 0.35rem; }
+.stack-progress i { width: 1rem; height: 0.7rem; border: 2px solid var(--ink); border-radius: 4px; background: #f0ebe2; }
+.stack-progress i.on { background: #8fd18b; }
+.stack-progress i.crown { width: 1.1rem; border-radius: 50% 50% 4px 4px; background: #fff; }
+.stack-progress i.crown.ready { background: #e8455a; animation: bump 0.8s ease infinite; }
+.stack-canvas {
+  display: block;
+  width: 100%;
+  height: 420px;
+  border-radius: 10px;
+  background: linear-gradient(rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0));
+  touch-action: none;
+  cursor: grab;
+  outline: none;
+}
+.stack-canvas:focus-visible { box-shadow: 0 0 0 3px var(--pink); }
+#play-stack:not(.running) .stack-canvas { cursor: default; }
+@media (prefers-reduced-motion: reduce) { .stack-progress i.crown.ready { animation: none; } }
