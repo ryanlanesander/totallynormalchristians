@@ -9,11 +9,12 @@
   // After SLOTH_MAX misses, tapping is switched off for that game (dragging always works).
   const SLOTH_MAX = 7;
   const SLOTH_RATINGS = [
-    { upTo: 0, label: 'Fastidious and clean! Holy smokes!', bonus: 50 },
-    { upTo: 2, label: 'Sharp as a tack!', bonus: 25 },
-    { upTo: 4, label: 'Pretty tidy, friend.', bonus: 0 },
-    { upTo: 6, label: 'Getting a little sleepy there...', bonus: 0 },
-    { upTo: 7, label: 'U lazy, bro!', bonus: 0 }
+    // mult multiplies the whole win (base reward + speed bonus).
+    { upTo: 0, label: 'Fastidious and clean! Holy smokes!', mult: 2 },
+    { upTo: 2, label: 'Sharp as a tack!', mult: 1.5 },
+    { upTo: 4, label: 'Pretty tidy, friend.', mult: 1.25 },
+    { upTo: 6, label: 'Getting a little sleepy there...', mult: 1.1 },
+    { upTo: 7, label: 'U lazy, bro!', mult: 1 }
   ];
   const slothRating = (misses) => SLOTH_RATINGS.find((r) => misses <= r.upTo) || SLOTH_RATINGS[SLOTH_RATINGS.length - 1];
   const GAME_KEY = 'tnc.solitaire.v1';
@@ -221,17 +222,17 @@
   function checkWin() {
     if (state.won || !state.foundations.every((f) => f.length === 13)) return;
     state.won = true;
-    let reward = 0, bonus = 0, sloth = 0;
+    let reward = 0, bonus = 0, total = 0;
     if (!state.paid) {
       reward = state.drawCount === 3 ? 150 : 100;
       bonus = state.elapsed < 300 ? 25 : 0;
-      sloth = slothRating(state.misses).bonus;
+      total = Math.round((reward + bonus) * slothRating(state.misses).mult);
       wallet.wins += 1;
       state.paid = true;
-      addCoins(reward + bonus + sloth);
+      addCoins(total);
     }
     commit();
-    showWin(reward, bonus, sloth);
+    showWin(reward, bonus, total);
   }
 
   // ---------- DOM ----------
@@ -401,6 +402,12 @@
     meter.title = left
       ? left + ' missed tap' + (left === 1 ? '' : 's') + ' left. A tap on a card with nowhere to go uses one up. Dragging is always free.'
       : 'Out of taps! Drag cards to move them for the rest of this game.';
+    const rank = slothRating(state.misses);
+    const level = SLOTH_RATINGS.indexOf(rank);
+    $('.sloth-label').textContent = rank.label;
+    $('.sloth-mult').textContent = '×' + rank.mult;
+    meter.dataset.level = level;
+    meter.setAttribute('aria-label', 'Sloth rank: ' + rank.label + ', coin multiplier ' + rank.mult + '. ' + left + ' of ' + SLOTH_MAX + ' missed taps left.');
   }
 
   function commit() {
@@ -417,15 +424,16 @@
     el.classList.add('nope');
   }
 
-  function showWin(reward, bonus, sloth) {
+  function showWin(reward, bonus, total) {
     const dlg = document.getElementById('win-dialog');
     const line = WIN_LINES[randInt(WIN_LINES.length)];
     const rating = slothRating(state.misses);
     $('.win-quote', dlg).textContent = line[0] + ' – ' + line[1];
-    $('.win-amount', dlg).textContent = '+' + (reward + bonus + sloth);
+    $('.win-amount', dlg).textContent = '+' + total;
     $('.win-sloth-label', dlg).textContent = rating.label;
     $('.win-sloth-count', dlg).textContent =
-      state.misses + ' of ' + SLOTH_MAX + ' missed taps used' + (sloth ? ' · +' + sloth + ' tidy bonus!' : '');
+      state.misses + ' of ' + SLOTH_MAX + ' missed taps used · ×' + rating.mult + ' coins' +
+      (total ? ' (' + (reward + bonus) + ' × ' + rating.mult + ' = ' + total + ')' : '');
     $('.win-detail', dlg).textContent =
       state.moves + ' moves in ' + fmtTime(state.elapsed) +
       (bonus ? ' · includes a ' + bonus + ' coin speed bonus!' : '') +
@@ -462,13 +470,15 @@
     }
     const to = autoTarget(ref, idx);
     if (to) { doMove(ref, idx, to); return; }
+    const before = slothRating(state.misses);
     state.misses++;
     save(GAME_KEY, state);
     renderSloth();
     nope(el);
     nope($('.sloth'));
-    if (state.misses === SLOTH_MAX) toast('🦥 That was your last miss! Tapping is off for this game. Drag to move cards.');
-    else if (state.misses === SLOTH_MAX - 2) toast('🦥 Careful! Only 2 missed taps left.');
+    const after = slothRating(state.misses);
+    if (state.misses === SLOTH_MAX) toast('🦥 Last miss! Tapping is off for this game, so drag to move cards. Rank: ' + after.label);
+    else if (after !== before) toast('🦥 New rank: ' + after.label + ' (×' + after.mult + ' coins)');
   }
 
   board.addEventListener('pointerdown', (e) => {

@@ -228,15 +228,22 @@
             </div>
           </div>
           <div class="hud-group stats" aria-live="off">
-            <span class="sloth" role="img" aria-label="Sloth meter"><span class="sloth-icon" aria-hidden="true">🦥</span><span class="sloth-pips" aria-hidden="true"></span></span>
             <span>Moves <b class="moves">0</b></span>
             <span>Time <b class="time">0:00</b></span>
+          </div>
+        </div>
+        <div class="sloth-row">
+          <div class="sloth" role="status" aria-live="polite">
+            <span class="sloth-icon" aria-hidden="true">🦥</span>
+            <span class="sloth-text"><span class="sloth-title">Sloth rank</span><b class="sloth-label">Fastidious and clean! Holy smokes!</b></span>
+            <b class="sloth-mult">×2</b>
+            <span class="sloth-pips" aria-hidden="true"></span>
           </div>
         </div>
         <div class="board" id="board" aria-label="Solitaire table"></div>
         <button type="button" class="btn btn-finish" data-act="finish" hidden>Finish it! ✨</button>
       </div>
-      <p class="howto">Tap a card to send it where it fits, or drag it. Careful with taps: the 🦥 <b>Sloth Meter</b> gives you 7 missed taps (a tap on a card with nowhere to go). Run out and you'll have to drag for the rest of the game. A clean game earns a bonus! Every deal can be won with good play, so if you get stuck, try Undo. Build down the table in alternating colours (pink and blue), and build each suit up from Ace to King on the four spots at the top right.</p>
+      <p class="howto">Tap a card to send it where it fits, or drag it. Careful with taps: the 🦥 <b>Sloth Meter</b> gives you 7 missed taps (a tap on a card with nowhere to go). Run out and you'll have to drag for the rest of the game. Your <b>Sloth rank</b> multiplies your coins when you win: up to ×2 for a game with no missed taps! Every deal can be won with good play, so if you get stuck, try Undo. Build down the table in alternating colours (pink and blue), and build each suit up from Ace to King on the four spots at the top right.</p>
       </div>
 
       <div class="game-panel" id="play-rush" role="tabpanel" aria-labelledby="tab-rush" hidden>
@@ -332,7 +339,7 @@
     </div>
     <h2 id="win-title">You did it!</h2>
     <p class="win-quote">"Never tell anyone about this." – Eun</p>
-    <div class="win-sloth"><span class="win-sloth-title">🦥 Sloth Rating</span><b class="win-sloth-label"></b><span class="win-sloth-count"></span></div>
+    <div class="win-sloth"><span class="win-sloth-title">🦥 Sloth rank</span><b class="win-sloth-label"></b><span class="win-sloth-count"></span></div>
     <p class="win-coins"><svg aria-hidden="true"><use href="#coin"/></svg> <span class="win-amount">+100</span> coins</p>
     <p class="win-detail"></p>
     <div class="win-actions">
