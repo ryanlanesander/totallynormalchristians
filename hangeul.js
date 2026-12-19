@@ -1,0 +1,412 @@
+/* Hangeul Solitaire: stack Hangeul syllable blocks in order to spell Korean words. */
+(() => {
+  'use strict';
+  const { load, save, addCoins, randInt, toast, coinShower, reduceMotion, $, $$ } = window.TNC;
+  const H = window.TNC_HANGEUL;
+  const root = document.getElementById('play-hangeul');
+  if (!root || !H) return;
+
+  const GAME_KEY = 'tnc.hangeul.v1';
+  const RECENT_KEY = 'tnc.hangeul.recent';
+  const ROMAN_KEY = 'tnc.hangeul.roman';
+  const COINS_PER_WORD = 10;
+  const WIN_BONUS = 50;
+
+  const board = $('.hg-board', root);
+  const wordList = $('.word-list', root);
+  const overlay = $('.hg-overlay', root);
+  const romanBtn = $('.hg-roman', root);
+
+  // ---------- Deals ----------
+  function pickSeed() {
+    const pool = window.TNC_HANGEUL_DEALS || [];
+    if (!pool.length) return randInt(0xffffffff);
+    let seen = load(RECENT_KEY, []);
+    if (!Array.isArray(seen)) seen = [];
+    let options = pool.filter((x) => !seen.includes(x));
+    if (!options.length) { seen = []; options = pool; }
+    const seed = options[randInt(options.length)];
+    seen.push(seed);
+    save(RECENT_KEY, seen.slice(-Math.min(150, pool.length - 1)));
+    return seed;
+  }
+
+  function freshGame() {
+    const seed = pickSeed();
+    const d = H.dealFromSeed(seed);
+    return { v: 1, seed, stock: d.stock, waste: [], tableau: d.tableau, done: [], paid: [], moves: 0, won: false, winPaid: false };
+  }
+
+  function valid(s) {
+    if (!s || s.v !== 1 || typeof s.seed !== 'number' || !Array.isArray(s.tableau) || s.tableau.length !== 7) return false;
+    const d = H.dealFromSeed(s.seed);
+    const total = d.stock.length + d.tableau.reduce((n, c) => n + c.length, 0);
+    const doneCards = (s.done || []).reduce((n, w) => n + H.blocks(H.WORDS[d.words[w]]).length, 0);
+    return [].concat(s.stock, s.waste, ...s.tableau).length + doneCards === total;
+  }
+
+  let state = load(GAME_KEY, null);
+  if (!valid(state) || state.won) state = freshGame();
+  let deal = H.dealFromSeed(state.seed);
+  let history = [];
+  let roman = load(ROMAN_KEY, true) !== false;
+
+  const wordOf = (c) => H.WORDS[deal.words[c.w]];
+  const syllable = (c) => H.blocks(wordOf(c))[c.i];
+  const wordLen = (w) => H.blocks(H.WORDS[deal.words[w]]).length;
+  const pile = (ref) => (ref === 's' ? state.stock : ref === 'w' ? state.waste : state.tableau[+ref.slice(1)]);
+  const faceUpStart = (col) => { let i = col.length; while (i > 0 && col[i - 1].up) i--; return i; };
+
+  // ---------- Rules ----------
+  function canGo(card, col) {
+    if (!col.length) return card.i === 0;
+    const top = col[col.length - 1];
+    return top.up && top.w === card.w && card.i === top.i + 1;
+  }
+
+  // What moves when you pick up a card: the waste top, or a column's whole face-up run.
+  function grab(ref, idx) {
+    if (ref === 's') return null;
+    const p = pile(ref);
+    if (ref === 'w') return idx === p.length - 1 ? { from: ref, start: idx } : null;
+    if (!p[idx] || !p[idx].up) return null;
+    return { from: ref, start: faceUpStart(p) };
+  }
+
+  function legal(g, to) {
+    if (!g || to === g.from || state.won) return false;
+    const head = pile(g.from)[g.start];
+    const dst = pile(to);
+    if (!dst.length && g.from[0] === 't' && g.start === 0) return false; // already at the bottom of a column
+    return canGo(head, dst);
+  }
+
+  function target(g) {
+    let empty = null;
+    for (let j = 0; j < 7; j++) {
+      const to = 't' + j;
+      if (!legal(g, to)) continue;
+      if (state.tableau[j].length) return to;
+      if (empty === null) empty = to;
+    }
+    return empty;
+  }
+
+  function snapshot() {
+    const { stock, waste, tableau, done, moves } = state;
+    history.push(JSON.stringify({ stock, waste, tableau, done, moves }));
+    if (history.length > 300) history.shift();
+  }
+
+  function move(g, to) {
+    if (!legal(g, to)) return false;
+    snapshot();
+    const src = pile(g.from);
+    pile(to).push(...src.splice(g.start));
+    if (g.from[0] === 't' && src.length) src[src.length - 1].up = true;
+    state.moves++;
+    collect();
+    commit();
+    return true;
+  }
+
+  function draw() {
+    if (state.won) return;
+    if (state.stock.length) {
+      snapshot();
+      const c = state.stock.pop(); c.up = true; state.waste.push(c);
+    } else if (state.waste.length) {
+      snapshot();
+      state.stock = state.waste.reverse().map((c) => { c.up = false; return c; });
+      state.waste = [];
+    } else return;
+    state.moves++;
+    commit();
+  }
+
+  // A column whose face-up run is a whole word lifts off onto the word list.
+  function collect() {
+    let again = true;
+    while (again) {
+      again = false;
+      state.tableau.forEach((col) => {
+        const s = faceUpStart(col);
+        const run = col.slice(s);
+        if (!run.length || run[0].i !== 0 || run.length !== wordLen(run[0].w)) return;
+        if (!run.every((c, k) => c.w === run[0].w && c.i === k)) return;
+        const w = run[0].w;
+        col.splice(s);
+        if (col.length) col[col.length - 1].up = true;
+        state.done.push(w);
+        celebrateWord(w);
+        again = true;
+      });
+    }
+    if (state.done.length === deal.words.length && !state.won) win();
+  }
+
+  function celebrateWord(w) {
+    const word = H.WORDS[deal.words[w]];
+    let coins = 0;
+    if (!state.paid.includes(w)) { state.paid.push(w); coins = COINS_PER_WORD; addCoins(coins); }
+    toast('✨ ' + word.ko + (roman ? ' (' + word.rom + ')' : '') + ' means “' + word.en + '”!' + (coins ? ' +' + coins : ''));
+    lastSpelled = w;
+  }
+  let lastSpelled = null;
+
+  function win() {
+    state.won = true;
+    let bonus = 0;
+    if (!state.winPaid) { state.winPaid = true; bonus = WIN_BONUS; addCoins(bonus); }
+    const earned = state.paid.length * COINS_PER_WORD + bonus;
+    coinShower();
+    overlay.innerHTML =
+      '<h3>다 했어요!</h3>' +
+      '<p class="big">You spelled all ' + deal.words.length + ' words!</p>' +
+      '<p class="rush-coins"><svg viewBox="0 0 100 100" aria-hidden="true"><use href="#coin"/></svg> +' + earned + ' coins</p>' +
+      '<p>' + COINS_PER_WORD + ' per word, plus a ' + WIN_BONUS + ' coin bonus for finishing.</p>' +
+      '<button type="button" class="btn btn-primary" data-hg="new">New game</button>';
+    overlay.hidden = false;
+  }
+
+  function undo() {
+    if (!history.length || state.won) return;
+    Object.assign(state, JSON.parse(history.pop()));
+    lastSpelled = null;
+    commit();
+  }
+
+  // ---------- Rendering ----------
+  const els = new Map();
+  const slots = {};
+  const L = { cw: 0, ch: 0, gap: 0, x0: 0, y0: 0, rects: {} };
+  const colX = (i) => L.x0 + i * (L.cw + L.gap);
+
+  function makeCard(c) {
+    const el = document.createElement('div');
+    const s = syllable(c);
+    const r = wordOf(c).syl[c.i];
+    el.className = 'card hcard';
+    el.dataset.id = c.id;
+    el.innerHTML =
+      '<div class="face"><span class="hc-syl" lang="ko">' + s + '</span><span class="hc-rom">' + r + '</span>' +
+      '<span class="hc-big" lang="ko" aria-hidden="true">' + s + '</span></div>' +
+      '<div class="back"><span class="hc-mark" lang="ko" aria-hidden="true">한</span></div>';
+    return el;
+  }
+
+  function buildBoard() {
+    board.innerHTML = '';
+    els.clear();
+    const mk = (ref, cls, inner) => {
+      const d = document.createElement('div');
+      d.className = 'slot ' + cls;
+      d.dataset.pile = ref;
+      d.innerHTML = inner || '';
+      board.appendChild(d);
+      slots[ref] = d;
+    };
+    mk('s', 'slot-stock', '↻');
+    mk('w', 'slot-waste');
+    for (let i = 0; i < 7; i++) mk('t' + i, 'slot-tab', '<span lang="ko">첫</span>');
+    const all = [].concat(state.stock, state.waste, ...state.tableau).sort((a, b) => a.id - b.id);
+    all.forEach((c) => { const el = makeCard(c); els.set(c.id, el); board.appendChild(el); });
+  }
+
+  function place(el, x, y, z) {
+    el._x = x; el._y = y;
+    el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+    el.style.zIndex = z;
+  }
+
+  function render() {
+    const W = board.clientWidth;
+    if (!W) return;
+    const gap = Math.max(5, Math.min(14, W * 0.018));
+    const cw = Math.min(104, (W - gap * 6) / 7);
+    const ch = Math.round(cw * 1.4);
+    Object.assign(L, { cw, ch, gap, x0: (W - (cw * 7 + gap * 6)) / 2, y0: ch + gap * 1.8 });
+    board.style.setProperty('--cw', cw + 'px');
+    board.style.setProperty('--ch', ch + 'px');
+    board.classList.toggle('small-cards', cw < 66);
+
+    // Cards still on the table; collected ones are removed from the DOM.
+    const present = new Set([].concat(state.stock, state.waste, ...state.tableau).map((c) => c.id));
+    els.forEach((el, id) => { if (!present.has(id)) { el.remove(); els.delete(id); } });
+    [].concat(state.stock, state.waste, ...state.tableau).forEach((c) => {
+      if (!els.has(c.id)) { const el = makeCard(c); els.set(c.id, el); board.appendChild(el); }
+    });
+
+    place(slots.s, colX(0), 0, 0);
+    place(slots.w, colX(1), 0, 0);
+    for (let i = 0; i < 7; i++) place(slots['t' + i], colX(i), L.y0, 0);
+    slots.s.textContent = !state.stock.length && state.waste.length ? '↻' : '';
+
+    const setCard = (c, ref, k, x, y, z, focus) => {
+      const el = els.get(c.id);
+      el.dataset.pile = ref;
+      el.dataset.idx = k;
+      el.classList.toggle('up', c.up);
+      el.classList.remove('dragging');
+      place(el, x, y, z);
+      el.tabIndex = focus ? 0 : -1;
+      if (focus) {
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', ref === 's' ? 'Draw a block' : syllable(c) + (roman ? ' (' + wordOf(c).syl[c.i] + ')' : ''));
+      } else { el.removeAttribute('role'); el.removeAttribute('aria-label'); }
+    };
+    state.stock.forEach((c, k) => setCard(c, 's', k, colX(0), 0, 1 + k, k === state.stock.length - 1));
+    state.waste.forEach((c, k) => setCard(c, 'w', k, colX(1), 0, 100 + k, k === state.waste.length - 1));
+
+    const limit = Math.max(window.innerHeight - 160, L.y0 + ch * 3.4);
+    const rects = {};
+    let bottom = L.y0 + ch;
+    state.tableau.forEach((col, i) => {
+      const s = faceUpStart(col);
+      const downs = s, ups = Math.max(0, col.length - s - 1);
+      const downOff = ch * 0.12;
+      let upOff = ch * (roman ? 0.54 : 0.4);
+      if (ups && L.y0 + downs * downOff + ups * upOff + ch > limit) upOff = Math.max(ch * (roman ? 0.46 : 0.34), (limit - L.y0 - ch - downs * downOff) / ups);
+      let y = L.y0;
+      col.forEach((c, k) => {
+        setCard(c, 't' + i, k, colX(i), y, 300 + k, c.up && k === s);
+        if (k < col.length - 1) y += c.up ? upOff : downOff;
+      });
+      rects['t' + i] = { x: colX(i), y: L.y0, w: cw, h: Math.max(ch, y - L.y0 + ch) };
+      bottom = Math.max(bottom, y + ch);
+    });
+    L.rects = rects;
+    board.style.height = Math.ceil(bottom + 8) + 'px';
+  }
+
+  function renderWords() {
+    wordList.innerHTML = deal.words.map((k, w) => {
+      const word = H.WORDS[k];
+      const done = state.done.includes(w);
+      return '<li class="wchip' + (done ? ' done' : '') + (w === lastSpelled ? ' fresh' : '') + '">' +
+        '<span class="w-ko" lang="ko">' + word.ko + '</span>' +
+        '<span class="w-rom">' + word.rom + '</span>' +
+        '<span class="w-en">' + word.en + '</span>' +
+        (done ? '<span class="w-check" aria-label="spelled">✓</span>' : '') + '</li>';
+    }).join('');
+    $('.hg-done', root).textContent = state.done.length;
+    $('.hg-total', root).textContent = deal.words.length;
+    $('.hg-moves', root).textContent = state.moves;
+    $('[data-hg="undo"]', root).disabled = !history.length || state.won;
+  }
+
+  function renderRoman() {
+    root.classList.toggle('roman-off', !roman);
+    romanBtn.setAttribute('aria-checked', String(roman));
+  }
+
+  function commit() {
+    save(GAME_KEY, state);
+    render();
+    renderWords();
+  }
+
+  function nope(el) {
+    if (!el) return;
+    el.classList.remove('nope');
+    void el.offsetWidth;
+    el.classList.add('nope');
+  }
+
+  // ---------- Input ----------
+  function tap(ref, idx, el) {
+    if (ref === 's') { draw(); return; }
+    const g = grab(ref, idx);
+    if (!g) return;
+    const to = target(g);
+    if (to) move(g, to);
+    else nope(el);
+  }
+
+  let drag = null;
+  board.addEventListener('pointerdown', (e) => {
+    if (state.won || e.button > 0) return;
+    const el = e.target.closest('.card, .slot');
+    if (!el) return;
+    const br = board.getBoundingClientRect();
+    const bx = e.clientX - br.left, by = e.clientY - br.top;
+    if (bx >= colX(0) && bx <= colX(0) + L.cw && by >= 0 && by <= L.ch) { draw(); return; }
+    if (el.classList.contains('slot')) return;
+    const ref = el.dataset.pile, idx = +el.dataset.idx;
+    const g = grab(ref, idx);
+    const cards = g ? pile(ref).slice(g.start).map((c) => els.get(c.id)) : [];
+    drag = { el, ref, idx, g, x: e.clientX, y: e.clientY, moved: false, cards, starts: cards.map((c) => [c._x, c._y]) };
+    board.setPointerCapture(e.pointerId);
+  });
+  board.addEventListener('pointermove', (e) => {
+    if (!drag || !drag.cards.length) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+    drag.moved = true;
+    drag.cards.forEach((el, k) => {
+      el.classList.add('dragging');
+      el.style.transform = 'translate(' + (drag.starts[k][0] + dx) + 'px,' + (drag.starts[k][1] + dy) + 'px)';
+      el.style.zIndex = 1000 + k;
+    });
+  });
+  const endDrag = (e, cancelled) => {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (!d.moved) { if (!cancelled) tap(d.ref, d.idx, d.el); return; }
+    let best = null, area = 0;
+    if (!cancelled) {
+      const x = d.starts[0][0] + (e.clientX - d.x), y = d.starts[0][1] + (e.clientY - d.y);
+      for (const ref in L.rects) {
+        const r = L.rects[ref];
+        const ox = Math.min(x + L.cw, r.x + r.w) - Math.max(x, r.x);
+        const oy = Math.min(y + L.ch, r.y + r.h) - Math.max(y, r.y);
+        if (ox > 0 && oy > 0 && ox * oy > area && legal(d.g, ref)) { best = ref; area = ox * oy; }
+      }
+    }
+    if (!(best && move(d.g, best))) render();
+  };
+  board.addEventListener('pointerup', (e) => endDrag(e, false));
+  board.addEventListener('pointercancel', (e) => endDrag(e, true));
+  board.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const el = e.target.closest('.card');
+    if (!el) return;
+    e.preventDefault();
+    tap(el.dataset.pile, +el.dataset.idx, el);
+  });
+
+  function newGame() {
+    if (state.moves > 0 && !state.won && !confirm('Start a new game? This one will be lost.')) return;
+    state = freshGame();
+    deal = H.dealFromSeed(state.seed);
+    history = [];
+    lastSpelled = null;
+    overlay.hidden = true;
+    buildBoard();
+    commit();
+  }
+
+  root.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-hg]');
+    if (!b) return;
+    const act = b.dataset.hg;
+    if (act === 'new') newGame();
+    else if (act === 'undo') undo();
+    else if (act === 'roman') {
+      roman = !roman;
+      save(ROMAN_KEY, roman);
+      renderRoman();
+      render();
+    }
+  });
+
+  // ---------- Boot ----------
+  renderRoman();
+  buildBoard();
+  commit();
+  if (state.won) win();
+  if ('ResizeObserver' in window) new ResizeObserver(() => render()).observe(board);
+  else window.addEventListener('resize', render);
+  window.addEventListener('pagehide', () => save(GAME_KEY, state));
+})();

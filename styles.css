@@ -787,3 +787,104 @@ footer { text-align: center; padding: 1rem 16px 2.5rem; font-size: 0.9375rem; co
 .stack-canvas:focus-visible { box-shadow: 0 0 0 3px var(--pink); }
 #play-stack:not(.running) .stack-canvas { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .stack-progress i.crown.ready { animation: none; } }
+
+/* ---------- Hangeul Solitaire ---------- */
+.hangeul-table { position: relative; }
+.switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font: 600 0.9375rem/1 Fredoka, Nunito, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  border: 3px solid var(--ink);
+  border-radius: 999px;
+  padding: 0.35em 0.85em 0.35em 0.4em;
+  box-shadow: 2px 2px 0 var(--ink);
+  cursor: pointer;
+}
+.switch:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+.switch-track {
+  position: relative;
+  width: 2.2em;
+  height: 1.25em;
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  background: #d6d0c8;
+  transition: background-color 0.2s ease;
+}
+.switch-knob {
+  position: absolute;
+  top: 50%;
+  left: 0.12em;
+  width: 0.85em;
+  height: 0.85em;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  transform: translateY(-50%);
+  transition: left 0.2s ease;
+}
+.switch[aria-checked="true"] .switch-track { background: #8fd18b; }
+.switch[aria-checked="true"] .switch-knob { left: calc(100% - 1em); }
+
+.word-list {
+  list-style: none;
+  margin: 0 0 clamp(10px, 2vw, 16px);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.wchip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35em;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2.5px solid var(--ink);
+  border-radius: 999px;
+  padding: 0.25em 0.7em;
+  font: 500 0.8125rem/1.2 Nunito, sans-serif;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.w-ko { font: 400 1.125rem/1 Jua, Fredoka, sans-serif; }
+.w-rom { font: 600 0.8125rem/1 Fredoka, sans-serif; color: var(--blue); }
+.w-en { color: var(--muted); }
+.wchip.done { background: #d6f2dc; }
+.wchip.done .w-ko { text-decoration: line-through; text-decoration-thickness: 2px; }
+.w-check { font-weight: 700; color: #2c7a3a; }
+.wchip.fresh { animation: bump 0.6s ease 2; }
+.roman-off .w-rom, .roman-off .hc-rom { display: none; }
+
+.hcard .face { display: flex; flex-direction: column; align-items: center; color: var(--ink); }
+.hc-syl {
+  margin-top: 0.12em;
+  font: 400 1.75em/1 Jua, Fredoka, sans-serif;
+  color: var(--ink);
+}
+.hc-rom {
+  margin-top: 0.12em;
+  font: 600 max(9px, 0.62em)/1 Fredoka, sans-serif;
+  color: var(--blue);
+  letter-spacing: 0.02em;
+}
+.hc-big {
+  position: absolute;
+  bottom: 0.08em;
+  font: 400 2.6em/1 Jua, Fredoka, sans-serif;
+  color: var(--pink-soft);
+  pointer-events: none;
+}
+.hc-mark { font: 400 2em/1 Jua, sans-serif; color: var(--back-trim); opacity: 0.8; }
+.hg-board .slot-tab span { font: 400 calc(var(--cw) * 0.3) / 1 Jua, sans-serif; }
+.hg-overlay { border-radius: 9px; }
+.hg-board.small-cards .hc-big { display: none; }
+.hg-board.small-cards .hc-syl { font-size: 1.9em; margin-top: 0.2em; }
+@media (max-width: 560px) {
+  .word-list { gap: 0.3rem; }
+  .wchip { padding: 0.2em 0.55em; font-size: 0.75rem; box-shadow: 1px 1px 0 var(--ink); border-width: 2px; }
+  .w-ko { font-size: 1rem; }
+  .w-rom { font-size: 0.75rem; }
+}
