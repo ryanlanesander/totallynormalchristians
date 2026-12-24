@@ -29,7 +29,7 @@
 
   // ---------- Cards ----------
   const RANK = ['', 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-  const SUIT_NAME = ['spades', 'hearts', 'diamonds', 'clubs'];
+  const SUIT_NAME = ['black sesame', 'strawberry', 'red bean', 'soybean powder'];
   const FACE = { 11: ['p-junho', 'Junho'], 12: ['p-eun', 'Eun'], 13: ['p-jang', 'Jang'] };
   const isPink = (s) => s === 1 || s === 2;
 
@@ -145,6 +145,9 @@
     state.moves++;
     startClock();
     commit();
+    if (to[0] === 'f' && from[0] !== 'f') {
+      window.TNC_FX.land({ card: cards[0], slot: slots[to], cardEl: els.get(cards[0].id), board, quick: finishing });
+    }
     checkWin();
     return true;
   }
@@ -200,7 +203,9 @@
   function autoFinish() {
     if (finishing || !canAutoFinish()) return;
     finishing = true;
+    const gameId = state.id;
     const step = () => {
+      if (state.id !== gameId) return; // a new game was dealt meanwhile
       if (state.won) { finishing = false; return; }
       for (let ti = 0; ti < 7; ti++) {
         const col = state.tableau[ti];
@@ -209,7 +214,8 @@
         for (let fi = 0; fi < 4; fi++) {
           if (canFound(card, fi)) {
             doMove('t' + ti, col.length - 1, 'f' + fi);
-            setTimeout(step, reduceMotion() ? 0 : 70);
+            // A finished suit gets a moment to show off before the next card.
+            setTimeout(step, reduceMotion() ? 0 : card.r === 13 ? 800 : 100);
             return;
           }
         }
@@ -219,6 +225,7 @@
     step();
   }
 
+  let winTimer = 0;
   function checkWin() {
     if (state.won || !state.foundations.every((f) => f.length === 13)) return;
     state.won = true;
@@ -232,7 +239,8 @@
       addCoins(total);
     }
     commit();
-    showWin(reward, bonus, total);
+    // Let the last king's splash play out before the dialog covers it.
+    winTimer = setTimeout(() => showWin(reward, bonus, total), reduceMotion() ? 0 : window.TNC_FX.FINALE_MS);
   }
 
   // ---------- DOM ----------
@@ -247,11 +255,12 @@
   function makeCard(c) {
     const el = document.createElement('div');
     el.className = 'card ' + (isPink(c.s) ? 'pink' : 'blue') + (c.r > 10 ? ' face-card' : '');
+    if (c.r > 1 && c.r < 11) el.style.setProperty('--serving', 58 + c.r * 4 + '%'); // bigger number, bigger bowl
     el.dataset.id = c.id;
     let art;
-    if (c.r === 1) art = svgUse('bingsoo', 'ace-bowl') + svgUse('suit-' + c.s, 'ace-suit');
+    if (c.r === 1) art = svgUse('suit-' + c.s, 'big');
     else if (c.r > 10) art = svgUse(FACE[c.r][0], 'portrait');
-    else art = svgUse('suit-' + c.s, 'big');
+    else art = svgUse('bowl-' + c.s, 'big');
     el.innerHTML =
       '<div class="face">' +
         '<div class="corner"><span class="rk">' + RANK[c.r] + '</span>' + svgUse('suit-' + c.s, 'pip') + '</div>' +
@@ -331,6 +340,7 @@
       el.classList.toggle('up', c.up);
       el.classList.remove('dragging');
       el.style.transition = '';
+      if (el._squash) { el._squash.cancel(); el._squash = null; }
       place(el, x, y, z);
       if (focusable) {
         el.tabIndex = 0;
@@ -510,6 +520,7 @@
     if (!drag.moved && Math.hypot(dx, dy) < 6) return;
     drag.moved = true;
     drag.els.forEach((el, k) => {
+      if (el._squash) { el._squash.cancel(); el._squash = null; }
       el.classList.add('dragging');
       el.style.transform = 'translate(' + (drag.starts[k][0] + dx) + 'px,' + (drag.starts[k][1] + dy) + 'px)';
       el.style.zIndex = 1000 + k;
@@ -549,6 +560,8 @@
   // ---------- Buttons ----------
   function newGame(drawCount) {
     if (state.moves > 0 && !state.won && !confirm('Start a new game? This one will be lost.')) return false;
+    clearTimeout(winTimer);
+    finishing = false;
     state = freshDeal(drawCount);
     history = [];
     buildBoard();

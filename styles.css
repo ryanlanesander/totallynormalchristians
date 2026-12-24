@@ -259,8 +259,8 @@ h1 {
 .card.dragging { transition: none; box-shadow: 4px 6px 0 rgba(0, 0, 0, 0.3); cursor: grabbing; }
 .card .face, .card .back { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
 .card:not(.up) .face, .card.up .back { display: none; }
-.card.blue { color: var(--suit-blue); fill: var(--suit-blue); }
-.card.pink { color: var(--suit-pink); fill: var(--suit-pink); }
+.card.blue { color: var(--suit-blue); background: #eaf2fd; }
+.card.pink { color: var(--suit-pink); background: #fff0f5; }
 .corner {
   position: absolute;
   top: 0.18em;
@@ -271,13 +271,13 @@ h1 {
   line-height: 1;
 }
 .rk { font: 700 1.3em/1 Fredoka, sans-serif; letter-spacing: -0.04em; }
-.pip { width: 0.85em; height: 0.85em; margin-top: 0.08em; }
+.pip { width: 1em; height: 1em; margin-top: 0.08em; }
 .corner-r {
   position: absolute;
   top: 0.22em;
   right: 0.22em;
-  width: 0.85em;
-  height: 0.85em;
+  width: 1.15em;
+  height: 1.15em;
 }
 .art {
   position: absolute;
@@ -288,9 +288,7 @@ h1 {
   display: grid;
   place-items: center;
 }
-.art .big { width: 78%; height: 78%; }
-.art .ace-bowl { width: 72%; height: 72%; }
-.art .ace-suit { position: absolute; width: 30%; height: 30%; right: -4%; bottom: -2%; }
+.art .big { width: var(--serving, 84%); height: var(--serving, 84%); }
 .card.face-card .art {
   left: 6%;
   right: 6%;
@@ -319,6 +317,60 @@ h1 {
 .btn-finish { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); background: var(--gold); z-index: 900; }
 .btn-finish:hover:not(:disabled) { background: #ffd970; transform: translateX(-50%) translateY(-1px); }
 .howto { color: var(--text-muted); font-size: 0.9375rem; text-align: center; max-width: 40rem; margin: 1.25rem auto 0; }
+.howto-pink, .howto-blue { padding: 0.05em 0.45em; border-radius: 999px; white-space: nowrap; }
+.howto-pink { background: #fff0f5; color: #b3225c; }
+.howto-blue { background: #eaf2fd; color: var(--suit-blue); }
+
+/* Solitaire splashes (solitaire-fx.js). None of these ever catch a tap. */
+.fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1500; pointer-events: none; }
+.fx-word, .fx-guest, .fx-finale {
+  position: fixed;
+  z-index: 1600;
+  pointer-events: none;
+  text-align: center;
+  white-space: nowrap;
+  font: 700 1rem/1 Fredoka, sans-serif;
+}
+.fx-word, .fx-finale b { color: #ffd36e; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.fx-word { animation: fx-word 0.95s ease-out both; }
+@keyframes fx-word {
+  0% { opacity: 0; transform: translate(-50%, 20%) scale(0.4) rotate(-8deg); }
+  25% { opacity: 1; transform: translate(-50%, -50%) scale(1.2) rotate(4deg); }
+  45%, 70% { opacity: 1; transform: translate(-50%, -60%) scale(1) rotate(-2deg); }
+  100% { opacity: 0; transform: translate(-50%, -130%) scale(1); }
+}
+.fx-guest { display: grid; justify-items: center; color: var(--ink); animation: fx-guest 1.3s ease both; }
+.fx-guest svg { width: 5rem; height: 5rem; }
+.fx-guest b { background: var(--paper); border: 3px solid var(--ink); border-radius: 999px; padding: 0.3em 0.7em; margin-top: -0.4rem; }
+@keyframes fx-guest {
+  0% { opacity: 0; transform: translate(-50%, -40%) scale(0.2) rotate(-14deg); }
+  18% { opacity: 1; transform: translate(-50%, 4%) scale(1.15) rotate(6deg); }
+  30% { transform: translate(-50%, 0) scale(1) rotate(-3deg); }
+  45% { transform: translate(-50%, -8%) rotate(3deg); }
+  60%, 82% { opacity: 1; transform: translate(-50%, 0) rotate(0); }
+  100% { opacity: 0; transform: translate(-50%, 20%) scale(0.7); }
+}
+.fx-finale { animation: fx-finale 1.9s ease both; }
+.fx-finale b { display: block; font-size: clamp(1.75rem, 7vw, 3rem); }
+.fx-bowl { position: relative; width: clamp(9rem, 34vw, 15rem); aspect-ratio: 1; margin: 0 auto; }
+.fx-bowl svg { position: relative; width: 100%; height: 100%; animation: fx-jelly 0.7s ease 0.2s 2; transform-origin: 50% 92%; }
+.fx-rays {
+  position: absolute;
+  inset: -35%;
+  border-radius: 50%;
+  background: repeating-conic-gradient(var(--glow) 0 15deg, transparent 15deg 30deg);
+  -webkit-mask: radial-gradient(#000 20%, transparent 70%);
+  mask: radial-gradient(#000 20%, transparent 70%);
+  animation: fx-spin 6s linear infinite;
+}
+@keyframes fx-finale {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.1) rotate(-20deg); }
+  16% { opacity: 1; transform: translate(-50%, -50%) scale(1.18) rotate(5deg); }
+  26%, 80% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0); }
+  100% { opacity: 0; transform: translate(-50%, -70%) scale(0.8); }
+}
+@keyframes fx-jelly { 0%, 100% { transform: scale(1); } 30% { transform: scale(1.1, 0.88); } 60% { transform: scale(0.93, 1.09); } }
+@keyframes fx-spin { to { transform: rotate(360deg); } }
 
 /* Issues */
 .issue-grid {
