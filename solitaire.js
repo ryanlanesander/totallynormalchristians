@@ -255,12 +255,10 @@
   function makeCard(c) {
     const el = document.createElement('div');
     el.className = 'card ' + (isPink(c.s) ? 'pink' : 'blue') + (c.r > 10 ? ' face-card' : '');
-    if (c.r > 1 && c.r < 11) el.style.setProperty('--serving', 58 + c.r * 4 + '%'); // bigger number, bigger bowl
     el.dataset.id = c.id;
     let art;
-    if (c.r === 1) art = svgUse('suit-' + c.s, 'big');
-    else if (c.r > 10) art = svgUse(FACE[c.r][0], 'portrait');
-    else art = svgUse('bowl-' + c.s, 'big');
+    if (c.r > 10) art = svgUse(FACE[c.r][0], 'portrait');
+    else art = window.TNC_FX.bowlSvg(c.s, c.r, 'big'); // A is the empty bowl, 10 the last ingredient
     el.innerHTML =
       '<div class="face">' +
         '<div class="corner"><span class="rk">' + RANK[c.r] + '</span>' + svgUse('suit-' + c.s, 'pip') + '</div>' +
@@ -405,20 +403,36 @@
 
   function renderSloth() {
     const left = Math.max(0, SLOTH_MAX - state.misses);
-    const meter = $('.sloth');
-    meter.classList.toggle('empty', left === 0);
-    $('.sloth-pips').innerHTML = Array.from({ length: SLOTH_MAX }, (_, i) => '<i class="' + (i < left ? 'on' : '') + '"></i>').join('');
-    meter.setAttribute('aria-label', 'Sloth meter: ' + left + ' of ' + SLOTH_MAX + ' missed taps left');
-    meter.title = left
-      ? left + ' missed tap' + (left === 1 ? '' : 's') + ' left. A tap on a card with nowhere to go uses one up. Dragging is always free.'
-      : 'Out of taps! Drag cards to move them for the rest of this game.';
     const rank = slothRating(state.misses);
-    const level = SLOTH_RATINGS.indexOf(rank);
-    $('.sloth-label').textContent = rank.label;
+    const chip = $('.sloth');
+    chip.classList.toggle('empty', left === 0);
+    chip.setAttribute('aria-label', 'Sloth rank: ' + rank.label + ' Coins ×' + rank.mult + '. Show ranking');
+    chip.title = rank.label;
     $('.sloth-mult').textContent = '×' + rank.mult;
-    meter.dataset.level = level;
-    meter.setAttribute('aria-label', 'Sloth rank: ' + rank.label + ', coin multiplier ' + rank.mult + '. ' + left + ' of ' + SLOTH_MAX + ' missed taps left.');
+    $('.sloth-label').textContent = rank.label;
+    $('.sloth-pips').innerHTML = Array.from({ length: SLOTH_MAX }, (_, i) => '<i class="' + (i < left ? 'on' : '') + '"></i>').join('');
+    $('.sloth-left').textContent = left
+      ? left + ' missed tap' + (left === 1 ? '' : 's') + ' left. Tapping a card with nowhere to go uses one up. Dragging is always free.'
+      : 'Out of taps! Drag cards to move them for the rest of this game.';
+    $('.sloth-ranks').innerHTML = SLOTH_RATINGS.map((r, i) => {
+      const from = i ? SLOTH_RATINGS[i - 1].upTo + 1 : 0;
+      return '<li' + (r === rank ? ' aria-current="true"' : '') + '><b>×' + r.mult + '</b><span>' + r.label + '</span><small>' +
+        (from === r.upTo ? from : from + '–' + r.upTo) + ' missed</small></li>';
+    }).join('');
   }
+
+  function toggleSloth(open) {
+    $('.sloth-panel').hidden = !open;
+    $('.sloth').setAttribute('aria-expanded', String(open));
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (!$('.sloth-panel').hidden && !e.target.closest('.sloth, .sloth-panel')) toggleSloth(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || $('.sloth-panel').hidden) return;
+    toggleSloth(false);
+    $('.sloth').focus();
+  });
 
   function commit() {
     save(GAME_KEY, state);
@@ -487,8 +501,12 @@
     nope(el);
     nope($('.sloth'));
     const after = slothRating(state.misses);
-    if (state.misses === SLOTH_MAX) toast('🦥 Last miss! Tapping is off for this game, so drag to move cards. Rank: ' + after.label);
-    else if (after !== before) toast('🦥 New rank: ' + after.label + ' (×' + after.mult + ' coins)');
+    if (after !== before) {
+      $('.sloth-live').textContent = 'New sloth rank: ' + after.label + ' Coins ×' + after.mult;
+      if (!reduceMotion()) window.TNC_FX.rankTitle(after);
+      else if (state.misses < SLOTH_MAX) toast('🦥 New rank: ' + after.label + ' (×' + after.mult + ' coins)');
+    }
+    if (state.misses === SLOTH_MAX) toast('🦥 Last miss! Tapping is off for this game, so drag to move cards.');
   }
 
   board.addEventListener('pointerdown', (e) => {
@@ -581,6 +599,7 @@
     const dlg = document.getElementById('win-dialog');
     if (act === 'new') newGame(state.drawCount);
     else if (act === 'undo') undo();
+    else if (act === 'sloth') toggleSloth($('.sloth-panel').hidden);
     else if (act === 'finish') autoFinish();
     else if (act === 'again') { dlg.close(); newGame(state.drawCount); }
     else if (act === 'shop') dlg.close();

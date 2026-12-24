@@ -288,7 +288,7 @@ h1 {
   display: grid;
   place-items: center;
 }
-.art .big { width: var(--serving, 84%); height: var(--serving, 84%); }
+.art .big { width: 100%; height: 100%; }
 .card.face-card .art {
   left: 6%;
   right: 6%;
@@ -728,46 +728,92 @@ footer { text-align: center; padding: 1rem 16px 2.5rem; font-size: 0.9375rem; co
 .skin-actions .btn svg { width: 1.2em; height: 1.2em; }
 .skin-actions .badge { margin-top: 0; }
 
-/* ---------- Sloth Meter ---------- */
-.sloth-row { display: flex; justify-content: center; margin: -0.25rem 0 clamp(10px, 2vw, 16px); }
+/* ---------- Solitaire menu bar and Sloth rank ---------- */
+.menu-bar { position: relative; flex-wrap: nowrap; }
+.menu-bar .hud-group { flex-wrap: nowrap; }
+.menu-bar .stats { font-size: 0.9375rem; white-space: nowrap; }
 .sloth {
   display: inline-flex;
   align-items: center;
-  gap: 0.6rem;
-  max-width: 100%;
-  background: #eef8ec;
+  gap: 0.3em;
+  font: 700 0.9375rem/1 Fredoka, sans-serif;
+  color: #fff;
+  background: rgba(21, 17, 15, 0.28);
+  border: 0;
+  border-radius: 999px;
+  padding: 0.5em 0.75em;
+  cursor: pointer;
+}
+.sloth:hover, .sloth[aria-expanded="true"] { background: rgba(21, 17, 15, 0.5); }
+.sloth:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.sloth.empty > span { filter: grayscale(1); }
+.sloth.nope { animation: nope 0.3s ease; }
+.sloth-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1100;
+  width: min(20rem, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  text-align: center;
+  background: var(--paper);
   color: var(--ink);
   border: 3px solid var(--ink);
-  border-radius: 999px;
-  padding: 0.3em 0.5em 0.3em 0.6em;
-  box-shadow: 2px 2px 0 var(--ink);
-  transition: background-color 0.3s ease;
+  border-radius: 14px;
+  box-shadow: 4px 4px 0 var(--ink);
+  padding: 0.8rem;
 }
-.sloth[data-level="1"] { background: #f3f8df; }
-.sloth[data-level="2"] { background: #fff6d6; }
-.sloth[data-level="3"] { background: #ffe8d6; }
-.sloth[data-level="4"] { background: #ffd9d9; }
-.sloth-icon { font-size: 1.35rem; line-height: 1; }
-.sloth-text { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
-.sloth-title { font: 600 0.6875rem/1.1 Fredoka, sans-serif; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-.sloth-label { font: 700 0.9375rem/1.2 Fredoka, sans-serif; }
-.sloth-mult {
-  font: 700 1rem/1 Fredoka, sans-serif;
-  background: var(--gold);
-  border: 2.5px solid var(--ink);
-  border-radius: 999px;
-  padding: 0.25em 0.55em;
-  flex: none;
-}
-.sloth-pips { display: inline-flex; gap: 3px; flex: none; }
-.sloth-pips i { width: 0.55rem; height: 0.85rem; border-radius: 3px; border: 2px solid var(--ink); background: transparent; }
+.sloth-title { font: 600 0.75rem/1.1 Fredoka, sans-serif; color: var(--muted); }
+.sloth-label { font: 700 1.125rem/1.2 Fredoka, sans-serif; }
+.sloth-pips { display: inline-flex; gap: 3px; }
+.sloth-pips i { width: 0.65rem; height: 0.9rem; border-radius: 3px; border: 2px solid var(--ink); }
 .sloth-pips i.on { background: #8fd18b; }
-.sloth.empty .sloth-icon { filter: grayscale(0.6); }
-.sloth.nope { animation: nope 0.3s ease; }
-@media (max-width: 480px) {
-  .sloth { border-radius: 16px; flex-wrap: wrap; justify-content: center; row-gap: 0.35rem; }
-  .sloth-label { font-size: 0.875rem; }
+.sloth-left { margin: 0; font-size: 0.8125rem; line-height: 1.4; color: var(--muted); }
+.sloth-ranks { list-style: none; margin: 0.25rem 0 0; padding: 0; width: 100%; text-align: left; font: 500 0.8125rem/1.25 Fredoka, sans-serif; }
+.sloth-ranks li { display: grid; grid-template-columns: 2.9rem 1fr auto; align-items: center; gap: 0.3rem; padding: 0.35rem 0.5rem; border-radius: 8px; }
+.sloth-ranks li[aria-current] { background: var(--gold); }
+.sloth-ranks small { font-size: 0.75rem; white-space: nowrap; }
+@media (max-width: 640px) {
+  .menu-bar, .menu-bar .hud-group { gap: 0.4rem; }
+  .menu-bar .wide { display: none; }
+  .menu-bar .btn { padding: 0.5em 0.65em; }
+  .menu-bar .seg-btn { padding: 0.5em 0.6em; }
+  .menu-bar .stats > span { display: grid; justify-items: center; font-size: 0.6875rem; line-height: 1.15; }
+  .menu-bar .stats b { font-size: 0.9375rem; }
+  .sloth { padding: 0.5em 0.55em; }
 }
+@media (max-width: 420px) {
+  .menu-bar, .menu-bar .hud-group { gap: 0.25rem; }
+  .menu-bar .btn, .menu-bar .seg-btn { font-size: 0.8125rem; padding: 0.55em 0.5em; }
+  .menu-bar .stats b, .sloth { font-size: 0.8125rem; }
+  .sloth { padding: 0.55em 0.45em; }
+}
+.fx-rank {
+  position: fixed;
+  z-index: 1600;
+  pointer-events: none;
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  text-align: center;
+  font: 700 1rem/1.05 Fredoka, sans-serif;
+  animation: fx-rank 2.1s ease both;
+}
+.fx-rank b { font-size: clamp(1.75rem, 7vw, 3rem); color: #fff; -webkit-text-stroke: 6px var(--ink); paint-order: stroke fill; }
+.fx-rank i { font-style: normal; font-size: 1.125rem; background: var(--gold); color: var(--ink); border: 3px solid var(--ink); border-radius: 999px; padding: 0.3em 0.8em; }
+.fx-sloth { font-size: 3.5rem; line-height: 1; animation: fx-sway 0.7s ease-in-out 3 alternate; transform-origin: 50% 0; }
+@keyframes fx-rank {
+  0% { opacity: 0; transform: translate(-50%, -160%) rotate(-6deg); }
+  18% { opacity: 1; transform: translate(-50%, -42%) rotate(3deg); }
+  28%, 80% { opacity: 1; transform: translate(-50%, -50%) rotate(0); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+}
+@keyframes fx-sway { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
 .win-sloth {
   display: flex;
   flex-direction: column;

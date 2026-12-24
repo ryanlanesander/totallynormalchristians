@@ -18,6 +18,13 @@
   const MAX_BITS = 520;
   const INK = '#15110f';
 
+  // The bingsoo after `step` steps: 1 is the empty bowl, 2 to 4 heap up the ice, 5 to 10 add this flavour's ingredients.
+  function bowlSvg(suit, step, cls) {
+    let layers = step > 1 ? '<use href="#ice-' + Math.min(step, 4) + '"/>' : '';
+    for (let n = 5; n <= step; n++) layers += '<use href="#step-' + suit + '-' + n + '"/>';
+    return '<svg class="' + (cls || '') + '" viewBox="0 0 100 100" aria-hidden="true">' + layers + '<use href="#base-' + suit + '"/></svg>';
+  }
+
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[randInt(list.length)];
 
@@ -222,7 +229,7 @@
     const box = document.querySelector('#play-solitaire .table').getBoundingClientRect();
     const top = Math.max(0, box.top), bottom = Math.min(window.innerHeight, box.bottom);
     finale = pop('fx-finale',
-      '<div class="fx-bowl"><span class="fx-rays" style="--glow:' + FLAVORS[suit].glow + '"></span>' + svgUse('bowl-' + suit) + '</div>' +
+      '<div class="fx-bowl"><span class="fx-rays" style="--glow:' + FLAVORS[suit].glow + '"></span>' + bowlSvg(suit, 10) + '</div>' +
       '<b>' + FLAVORS[suit].name + ' Bingsoo!</b>',
       box.left + box.width / 2, (top + bottom) / 2, 1900);
   }
@@ -277,5 +284,16 @@
     }, LAND_MS);
   }
 
-  window.TNC_FX = { land, FINALE_MS: 1700 };
+  // A new Sloth rank: its title swoops in over the table.
+  function rankTitle(rank) {
+    const old = document.querySelector('.fx-rank');
+    if (old) old.remove();
+    const box = document.querySelector('#play-solitaire .table').getBoundingClientRect();
+    const top = Math.max(0, box.top), bottom = Math.min(window.innerHeight, box.bottom);
+    const el = pop('fx-rank', '<span class="fx-sloth">🦥</span><b></b><i>×' + rank.mult + ' coins</i>',
+      box.left + box.width / 2, (top + bottom) / 2, 2100);
+    el.querySelector('b').textContent = rank.label;
+  }
+
+  window.TNC_FX = { land, bowlSvg, rankTitle, FINALE_MS: 1700 };
 })();
