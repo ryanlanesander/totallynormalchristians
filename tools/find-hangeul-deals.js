@@ -2,15 +2,15 @@
 /* Finds Hangeul Solitaire deals that are provably winnable and writes hangeul-deals-data.js.
 
    Rules (same as hangeul.js):
-   - A block can go onto the block that comes right before it in its word.
-   - Only a word's first block (with anything stacked after it) can go into an empty column.
-   - The face-up part of a column moves as one piece. The stock draws one block at a time,
-     with unlimited passes.
-   - When a column's face-up blocks spell a whole word, the word is collected and the
-     block underneath turns over. Collect every word to win.
+   - The last block of any column, and the top of the waste, can be played.
+   - A word's first block opens an empty area; later blocks go on the block right before
+     them in the word. At most H.AREAS words can be open at once.
+   - A finished word frees its area. Spell every word to win.
+   - Blocks can't be stacked on columns. The stock draws one block at a time, with
+     unlimited passes.
 
-   A solver plays each candidate deal; a separate referee replays the solver's moves with
-   the rules above and keeps the deal only if the replay collects every word.
+   A solver plays each candidate deal; a separate referee replays the solver's plays with
+   the rules above and keeps the deal only if the replay spells every word.
 
    Usage: node tools/find-hangeul-deals.js [count=250]
 */
@@ -29,129 +29,82 @@ function setup(seed) {
   return { d, len };
 }
 
-// ---------- Solver (compact state: cards as "w.i" pairs) ----------
+// ---------- Solver ----------
+/* Unlimited one-at-a-time passes make every stock block reachable, so the stock is treated
+   as a set. Playing the next block of an open word never hurts, so the only real choice is
+   which word to open. Returns the blocks in playing order as [w, i, column or 'stock']. */
 function solve(seed) {
   const { d, len } = setup(seed);
-  const enc = (c) => c.w * 8 + c.i; // i < 8
-  const start = {
-    t: d.tableau.map((col) => col.map(enc)),
-    down: d.tableau.map((col) => col.length - 1),
-    st: d.stock.map(enc),
-    wa: [],
-    done: 0,
-    p: null,
-    mv: []
-  };
-  const W = (c) => c >> 3, I = (c) => c & 7;
-  const follows = (a, b) => W(a) === W(b) && I(b) === I(a) + 1;
-  const clone = (s) => ({ t: s.t.map((c) => c.slice()), down: s.down.slice(), st: s.st.slice(), wa: s.wa.slice(), done: s.done, p: s, mv: [] });
-
-  function settle(s) {
-    // Collect any column whose face-up run is a whole word; flip what's underneath.
-    let again = true;
-    while (again) {
-      again = false;
-      for (let c = 0; c < 7; c++) {
-        const col = s.t[c];
-        if (col.length && s.down[c] >= col.length) s.down[c] = col.length - 1;
-        const run = col.length - s.down[c];
-        if (!col.length || run <= 0) continue;
-        const first = col[s.down[c]], last = col[col.length - 1];
-        if (I(first) === 0 && I(last) === len[W(last)] - 1) {
-          col.splice(s.down[c]);
-          s.done++;
-          s.mv.push(['collect', c]);
-          if (col.length) s.down[c] = col.length - 1;
-          again = true;
-        }
-      }
-    }
-    return s;
-  }
-  const key = (s) => s.t.map((c, i) => s.down[i] + ':' + c.join(',')).join('/') + '|' + s.st.join(',') + '|' + s.wa.join(',');
-
-  function children(s) {
-    const out = [];
-    const push = (fn) => { const k = clone(s); fn(k); out.push(settle(k)); };
-    const empty = s.t.findIndex((c) => !c.length);
-    // Column run onto a column (prefer moves that reveal hidden blocks).
-    const runs = [];
-    for (let c = 0; c < 7; c++) {
-      const col = s.t[c];
-      if (!col.length) continue;
-      const head = col[s.down[c]];
-      for (let j = 0; j < 7; j++) {
-        if (j === c) continue;
-        const dst = s.t[j];
-        if (dst.length ? follows(dst[dst.length - 1], head) : (I(head) === 0 && s.down[c] > 0 && j === empty)) {
-          runs.push([s.down[c], (k) => { const r = k.t[c].splice(k.down[c]); k.t[j].push(...r); k.mv.push(['run', c, j]); }]);
-        }
-      }
-    }
-    runs.sort((a, b) => b[0] - a[0]).forEach(([, f]) => push(f));
-    // Waste top onto a column.
-    if (s.wa.length) {
-      const top = s.wa[s.wa.length - 1];
-      for (let j = 0; j < 7; j++) {
-        const dst = s.t[j];
-        if (dst.length ? follows(dst[dst.length - 1], top) : (I(top) === 0 && j === empty)) {
-          push((k) => { k.t[j].push(k.wa.pop()); k.mv.push(['waste', j]); });
-        }
-      }
-    }
-    if (s.st.length) push((k) => { k.wa.push(k.st.pop()); k.mv.push(['draw']); });
-    else if (s.wa.length) push((k) => { k.st = k.wa.reverse(); k.wa = []; k.mv.push(['redeal']); });
-    return out;
-  }
-
   const total = d.words.length;
   const seen = new Set();
-  const stack = [settle(start)];
   let nodes = 0;
-  while (stack.length) {
-    const s = stack.pop();
-    if (s.done === total) {
-      const moves = [];
-      for (let x = s; x; x = x.p) moves.unshift(...x.mv);
-      return moves;
+
+  // next[w] is the block index word w needs; h[c] is how many blocks column c has left.
+  function search(next, h, inStock, path) {
+    next = next.slice(); h = h.slice(); inStock = new Set(inStock); path = path.slice();
+    const sources = () => {
+      const out = [];
+      h.forEach((n, c) => { if (n) out.push([d.tableau[c][n - 1], c]); });
+      inStock.forEach((card) => out.push([card, 'stock']));
+      return out;
+    };
+    const play = ([card, from]) => {
+      if (from === 'stock') inStock.delete(card); else h[from]--;
+      next[card.w]++;
+      path.push([card.w, card.i, from]);
+    };
+    for (;;) {
+      const m = sources().find(([card]) => card.i > 0 && next[card.w] === card.i);
+      if (!m) break;
+      play(m);
     }
-    const k = key(s);
-    if (seen.has(k)) continue;
-    seen.add(k);
-    if (++nodes > NODE_LIMIT) return null;
-    const kids = children(s);
-    for (let i = kids.length - 1; i >= 0; i--) stack.push(kids[i]);
+    if (next.every((n, w) => n === len[w])) return path;
+    if (next.filter((n, w) => n > 0 && n < len[w]).length >= H.AREAS) return null;
+    // What has been played is fully described by next, so it identifies the position.
+    const key = next.join('');
+    if (seen.has(key) || ++nodes > NODE_LIMIT) return null;
+    seen.add(key);
+    for (const [card, from] of sources().filter(([c]) => c.i === 0)) {
+      const n2 = next.slice(), h2 = h.slice(), s2 = new Set(inStock);
+      n2[card.w]++;
+      if (from === 'stock') s2.delete(card); else h2[from]--;
+      const won = search(n2, h2, s2, path.concat([[card.w, card.i, from]]));
+      if (won) return won;
+    }
+    return null;
   }
-  return null;
+  return search(new Array(total).fill(0), d.tableau.map((c) => c.length), new Set(d.stock), []);
 }
 
-// ---------- Referee: replays the moves with plain card objects ----------
-function verify(seed, moves) {
+// ---------- Referee: replays the plays with real piles, drawing through the stock ----------
+function verify(seed, plays) {
   const { d, len } = setup(seed);
-  const t = d.tableau, done = new Set();
+  const t = d.tableau, areas = Array.from({ length: H.AREAS }, () => []), done = new Set();
   let st = d.stock, wa = [];
-  const fail = (m, why) => { throw new Error('seed ' + seed + ' ' + JSON.stringify(m) + ': ' + why); };
-  const faceUpStart = (col) => { let i = col.length; while (i > 0 && col[i - 1].up) i--; return i; };
-  const canGo = (card, col) => col.length
-    ? (col[col.length - 1].up && col[col.length - 1].w === card.w && card.i === col[col.length - 1].i + 1)
-    : card.i === 0;
-  const flip = (col) => { if (col.length) col[col.length - 1].up = true; };
-  for (const m of moves) {
-    if (m[0] === 'draw') { if (!st.length) fail(m, 'empty stock'); const c = st.pop(); c.up = true; wa.push(c); }
-    else if (m[0] === 'redeal') { if (st.length || !wa.length) fail(m, 'bad redeal'); st = wa.reverse().map((c) => { c.up = false; return c; }); wa = []; }
-    else if (m[0] === 'waste') { const c = wa[wa.length - 1]; if (!c || !canGo(c, t[m[1]])) fail(m, 'illegal'); t[m[1]].push(wa.pop()); }
-    else if (m[0] === 'run') {
-      const col = t[m[1]], s = faceUpStart(col);
-      if (s >= col.length || !canGo(col[s], t[m[2]])) fail(m, 'illegal');
-      t[m[2]].push(...col.splice(s)); flip(col);
-    } else if (m[0] === 'collect') {
-      const col = t[m[1]], s = faceUpStart(col), run = col.slice(s);
-      const ok = run.length && run[0].i === 0 && run.length === len[run[0].w] && run.every((c, k) => c.w === run[0].w && c.i === k);
-      if (!ok) fail(m, 'not a whole word');
-      done.add(run[0].w); col.splice(s); flip(col);
-    } else fail(m, 'unknown');
+  for (const [w, i, from] of plays) {
+    const fail = (why) => { throw new Error('seed ' + seed + ' block ' + w + '.' + i + ' from ' + from + ': ' + why); };
+    const is = (c) => !!c && c.w === w && c.i === i;
+    let src = wa;
+    if (from === 'stock') {
+      for (let draws = 2 * (st.length + wa.length) + 1; !is(wa[wa.length - 1]); draws--) {
+        if (draws < 0) fail('not in the stock');
+        if (!st.length) { st = wa.reverse(); wa = []; }
+        wa.push(st.pop());
+      }
+      src = wa;
+
+    } else {
+      src = t[from];
+      if (!is(src[src.length - 1]) || !src[src.length - 1].up) fail('not showing');
+    }
+    const area = areas.find((a) => (i === 0 ? !a.length : a.length && a[0].w === w && a.length === i));
+    if (!area) fail('no area for it');
+    area.push(src.pop());
+    if (from !== 'stock' && src.length) src[src.length - 1].up = true;
+    if (area.length === len[w]) { done.add(w); area.length = 0; }
   }
-  if (done.size !== d.words.length) throw new Error('seed ' + seed + ': replay did not spell every word');
+  const left = st.length + wa.length + t.reduce((n, c) => n + c.length, 0);
+  if (done.size !== d.words.length || left) throw new Error('seed ' + seed + ': replay did not spell every word');
   return true;
 }
 
@@ -165,8 +118,8 @@ function main() {
   while (found.length < COUNT) {
     const seed = crypto.randomBytes(4).readUInt32LE(0);
     tried++;
-    const moves = solve(seed);
-    if (moves && verify(seed, moves)) found.push(seed);
+    const plays = solve(seed);
+    if (plays && verify(seed, plays)) found.push(seed);
     if (tried % 50 === 0) process.stderr.write(`${found.length}/${COUNT} winnable of ${tried} tried (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`);
   }
   fs.writeFileSync(path.join(__dirname, '..', 'hangeul-deals-data.js'),

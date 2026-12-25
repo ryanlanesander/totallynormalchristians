@@ -385,16 +385,22 @@
             </div>
             <div class="hud-group stats">
               <span>Words <b class="hg-done">0</b>/<b class="hg-total">0</b></span>
+              <span>Areas <b class="hg-open">0</b>/<b class="hg-areas">5</b></span>
               <span>Moves <b class="hg-moves">0</b></span>
             </div>
           </div>
           <ul class="word-list" aria-label="Words to spell"></ul>
+          <div class="hg-stuck" role="status" hidden>
+            <span>No moves left! Every open word is waiting on a buried block.</span>
+            <button type="button" class="btn" data-hg="unstick">Undo a move</button>
+            <button type="button" class="btn" data-hg="retry">Restart this deal</button>
+          </div>
           <div class="board hg-board" aria-label="Hangeul Solitaire table"></div>
           <div class="hg-tip" role="tooltip" hidden></div>
           <div class="hg-mnemonic" role="dialog" aria-label="Memory tip" hidden></div>
           <div class="rush-overlay hg-overlay" hidden></div>
         </div>
-        <p class="howto">Spell the words above with Hangeul blocks! A block can go on the block that comes <b>right before it</b> in its word, so the column reads top to bottom, like <span lang="ko">사</span> then <span lang="ko">랑</span> for <span lang="ko">사랑</span> (love). Only a word’s <b>first</b> block can start an empty column. Not sure which word a block belongs to? Hover over it, or press and hold it. Tap a word in the list for a memory tip. When a column spells a whole word, it lifts off onto the list. Spell them all to win: <b>10 coins</b> a word plus <b>50</b> for finishing. Every deal can be won.</p>
+        <p class="howto">Spell the words above with Hangeul blocks! You can play <b>any block that’s showing</b>, from any pile. Tap a word’s <b>first</b> block to open an area for it, then tap the rest <b>in order</b>, like <span lang="ko">사</span> then <span lang="ko">랑</span> for <span lang="ko">사랑</span> (love). The catch: only <b>5 areas</b>, so only 5 words can be open at once. Finishing a word frees its area, so choose carefully which words to start. Not sure which word a block belongs to? Hover over it, or press and hold it. Tap a word in the list for a memory tip. Spell them all to win: <b>10 coins</b> a word plus <b>50</b> for finishing. Every deal can be won.</p>
       </div>
     </section>
 

@@ -68,6 +68,10 @@
     return arr;
   }
 
+  /* How many words can be open at once. After lowering this, rebuild the deals with
+     tools/find-hangeul-deals.js so that every deal can still be won. */
+  const AREAS = 5;
+
   const MIN_CARDS = 34, MAX_CARDS = 40;
 
   /* Picks words whose syllable blocks don't repeat within the deal, so every block has
@@ -100,7 +104,7 @@
     return { words, stock: cards, tableau };
   }
 
-  const api = { WORDS, blocks, dealFromSeed };
+  const api = { WORDS, AREAS, blocks, dealFromSeed };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.TNC_HANGEUL = api;
 })(this);

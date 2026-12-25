@@ -976,7 +976,58 @@ footer { text-align: center; padding: 1rem 16px 2.5rem; font-size: 0.9375rem; co
   pointer-events: none;
 }
 .hc-mark { font: 400 2em/1 Jua, sans-serif; color: var(--back-trim); opacity: 0.8; }
-.hg-board .slot-tab span { font: 400 calc(var(--cw) * 0.3) / 1 Jua, sans-serif; }
+/* Word so far, under each area: placed blocks, then a dot for each one still to come */
+.hg-progress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--cw);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 1px;
+  font: 400 clamp(10px, calc(var(--cw) * 0.19), 17px) / 1 Jua, Fredoka, sans-serif;
+  color: #fff;
+  pointer-events: none;
+}
+.hg-progress b { font-weight: 400; }
+.hg-progress i { flex: none; box-sizing: border-box; aspect-ratio: 1; width: 0.5em; margin: 0 0.1em; border-radius: 50%; border: 1.5px solid currentColor; opacity: 0.8; }
+.hg-lift {
+  position: absolute;
+  z-index: 900;
+  padding: 0.2em 0.5em;
+  font: 400 1.75rem/1.1 Jua, Fredoka, sans-serif;
+  white-space: nowrap;
+  color: var(--ink);
+  background: #d6f2dc;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  animation: hg-lift 1.1s ease-in forwards;
+}
+@keyframes hg-lift {
+  0% { transform: translate(-50%, -50%) scale(0.7); }
+  20%, 55% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(-50%, -170%) scale(0.9); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .hg-lift { animation: none; } }
+.hg-stuck {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 clamp(10px, 2vw, 16px);
+  padding: 0.6rem 0.9rem;
+  font: 600 0.9375rem/1.3 Fredoka, Nunito, sans-serif;
+  color: var(--ink);
+  background: #fff3c4;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+}
+.hg-stuck[hidden] { display: none; }
+.hg-board .slot-area span { font: 400 calc(var(--cw) * 0.3) / 1 Jua, sans-serif; }
 .hg-overlay { border-radius: 9px; }
 .hg-board.small-cards .hc-big { display: none; }
 .hg-board.small-cards .hc-syl { font-size: 1.9em; margin-top: 0.2em; }

@@ -1,4 +1,5 @@
-/* Hangeul Solitaire: stack Hangeul syllable blocks in order to spell Korean words. */
+/* Hangeul Solitaire: send Hangeul syllable blocks to the word areas, in order, to spell
+   Korean words. Any block showing can be played, but only H.AREAS words can be open at once. */
 (() => {
   'use strict';
   const { load, save, addCoins, randInt, toast, coinShower, reduceMotion, $, $$ } = window.TNC;
@@ -6,7 +7,7 @@
   const root = document.getElementById('play-hangeul');
   if (!root || !H) return;
 
-  const GAME_KEY = 'tnc.hangeul.v1';
+  const GAME_KEY = 'tnc.hangeul.v2';
   const RECENT_KEY = 'tnc.hangeul.recent';
   const ROMAN_KEY = 'tnc.hangeul.roman';
   const COINS_PER_WORD = 10;
@@ -15,6 +16,7 @@
   const board = $('.hg-board', root);
   const wordList = $('.word-list', root);
   const overlay = $('.hg-overlay', root);
+  const stuckBar = $('.hg-stuck', root);
   const romanBtn = $('.hg-roman', root);
 
   // ---------- Deals ----------
@@ -31,19 +33,28 @@
     return seed;
   }
 
-  function freshGame() {
-    const seed = pickSeed();
+  const emptyAreas = () => Array.from({ length: H.AREAS }, () => []);
+
+  function freshGame(again) {
+    const seed = again ? again.seed : pickSeed();
     const d = H.dealFromSeed(seed);
-    return { v: 1, seed, stock: d.stock, waste: [], tableau: d.tableau, done: [], paid: [], moves: 0, won: false, winPaid: false };
+    // Replaying a deal keeps its paid words, so a word only ever pays once.
+    return {
+      v: 2, seed, stock: d.stock, waste: [], tableau: d.tableau, areas: emptyAreas(),
+      done: [], paid: again ? again.paid : [], moves: 0, won: false, winPaid: false
+    };
   }
 
   function valid(s) {
-    if (!s || s.v !== 1 || typeof s.seed !== 'number' || !Array.isArray(s.tableau) || s.tableau.length !== 7) return false;
+    if (!s || s.v !== 2 || typeof s.seed !== 'number' || !Array.isArray(s.tableau) || s.tableau.length !== 7) return false;
+    if (!Array.isArray(s.areas) || s.areas.length !== H.AREAS) return false;
     const d = H.dealFromSeed(s.seed);
     const total = d.stock.length + d.tableau.reduce((n, c) => n + c.length, 0);
     const doneCards = (s.done || []).reduce((n, w) => n + H.blocks(H.WORDS[d.words[w]]).length, 0);
-    return [].concat(s.stock, s.waste, ...s.tableau).length + doneCards === total;
+    return allCards(s).length + doneCards === total;
   }
+
+  function allCards(s) { return [].concat(s.stock, s.waste, ...s.tableau, ...s.areas); }
 
   let state = load(GAME_KEY, null);
   if (!valid(state) || state.won) state = freshGame();
@@ -54,58 +65,51 @@
   const wordOf = (c) => H.WORDS[deal.words[c.w]];
   const syllable = (c) => H.blocks(wordOf(c))[c.i];
   const wordLen = (w) => H.blocks(H.WORDS[deal.words[w]]).length;
-  const pile = (ref) => (ref === 's' ? state.stock : ref === 'w' ? state.waste : state.tableau[+ref.slice(1)]);
-  const faceUpStart = (col) => { let i = col.length; while (i > 0 && col[i - 1].up) i--; return i; };
+  const PILES = { t: 'tableau', a: 'areas' };
+  const pile = (ref) => (ref === 's' ? state.stock : ref === 'w' ? state.waste : state[PILES[ref[0]]][+ref.slice(1)]);
 
   // ---------- Rules ----------
-  function canGo(card, col) {
-    if (!col.length) return card.i === 0;
-    const top = col[col.length - 1];
-    return top.up && top.w === card.w && card.i === top.i + 1;
-  }
-
-  // What moves when you pick up a card: the waste top, or a column's whole face-up run.
-  function grab(ref, idx) {
-    if (ref === 's') return null;
+  // The block you can play from a pile: the top of the waste, or the last block of a column.
+  function playable(ref, idx) {
+    if (ref !== 'w' && ref[0] !== 't') return null;
     const p = pile(ref);
-    if (ref === 'w') return idx === p.length - 1 ? { from: ref, start: idx } : null;
-    if (!p[idx] || !p[idx].up) return null;
-    return { from: ref, start: faceUpStart(p) };
+    return idx === p.length - 1 && p[idx].up ? p[idx] : null;
   }
 
-  function legal(g, to) {
-    if (!g || to === g.from || state.won) return false;
-    const head = pile(g.from)[g.start];
-    const dst = pile(to);
-    if (!dst.length && g.from[0] === 't' && g.start === 0) return false; // already at the bottom of a column
-    return canGo(head, dst);
+  // A word's first block opens an empty area; each later block goes on the one before it.
+  function fits(card, area) {
+    if (!area.length) return card.i === 0;
+    const top = area[area.length - 1];
+    return top.w === card.w && card.i === top.i + 1;
   }
 
-  function target(g) {
-    let empty = null;
-    for (let j = 0; j < 7; j++) {
-      const to = 't' + j;
-      if (!legal(g, to)) continue;
-      if (state.tableau[j].length) return to;
-      if (empty === null) empty = to;
-    }
-    return empty;
+  function target(card) {
+    const j = state.areas.findIndex((a) => fits(card, a));
+    return j < 0 ? null : 'a' + j;
+  }
+
+  // Every block in the stock and waste can be reached by drawing, so the game is stuck only
+  // when none of those, and no column's last block, has an area to go to.
+  function stuck() {
+    if (state.won) return false;
+    const tops = state.tableau.filter((c) => c.length).map((c) => c[c.length - 1]);
+    return ![].concat(state.stock, state.waste, tops).some(target);
   }
 
   function snapshot() {
-    const { stock, waste, tableau, done, moves } = state;
-    history.push(JSON.stringify({ stock, waste, tableau, done, moves }));
+    const { stock, waste, tableau, areas, done, moves } = state;
+    history.push(JSON.stringify({ stock, waste, tableau, areas, done, moves }));
     if (history.length > 300) history.shift();
   }
 
-  function move(g, to) {
-    if (!legal(g, to)) return false;
+  function move(from, to) {
+    const src = pile(from);
+    if (state.won || !src.length || !fits(src[src.length - 1], pile(to))) return false;
     snapshot();
-    const src = pile(g.from);
-    pile(to).push(...src.splice(g.start));
-    if (g.from[0] === 't' && src.length) src[src.length - 1].up = true;
+    pile(to).push(src.pop());
+    if (from[0] === 't' && src.length) src[src.length - 1].up = true;
     state.moves++;
-    collect();
+    collect(+to.slice(1));
     commit();
     return true;
   }
@@ -124,25 +128,28 @@
     commit();
   }
 
-  // A column whose face-up run is a whole word lifts off onto the word list.
-  function collect() {
-    let again = true;
-    while (again) {
-      again = false;
-      state.tableau.forEach((col) => {
-        const s = faceUpStart(col);
-        const run = col.slice(s);
-        if (!run.length || run[0].i !== 0 || run.length !== wordLen(run[0].w)) return;
-        if (!run.every((c, k) => c.w === run[0].w && c.i === k)) return;
-        const w = run[0].w;
-        col.splice(s);
-        if (col.length) col[col.length - 1].up = true;
-        state.done.push(w);
-        celebrateWord(w);
-        again = true;
-      });
-    }
-    if (state.done.length === deal.words.length && !state.won) win();
+  // A finished word lifts off onto the word list and frees its area.
+  function collect(j) {
+    const area = state.areas[j];
+    const w = area[0].w;
+    if (area.length < wordLen(w)) return;
+    state.areas[j] = [];
+    state.done.push(w);
+    liftOff(j, w);
+    celebrateWord(w);
+    if (state.done.length === deal.words.length) win();
+  }
+
+  function liftOff(j, w) {
+    const el = document.createElement('div');
+    el.className = 'hg-lift';
+    el.lang = 'ko';
+    el.setAttribute('aria-hidden', 'true');
+    el.textContent = H.WORDS[deal.words[w]].ko;
+    el.style.left = areaX(j) + L.cw / 2 + 'px';
+    el.style.top = L.ch / 2 + 'px';
+    board.appendChild(el);
+    setTimeout(() => el.remove(), 1100);
   }
 
   function celebrateWord(w) {
@@ -179,8 +186,12 @@
   // ---------- Rendering ----------
   const els = new Map();
   const slots = {};
+  const progress = [];
   const L = { cw: 0, ch: 0, gap: 0, x0: 0, y0: 0, rects: {} };
+  // The top row holds the stock, the waste and the areas, so it can be wider than the 7 columns.
+  const COLS = Math.max(7, H.AREAS + 2);
   const colX = (i) => L.x0 + i * (L.cw + L.gap);
+  const areaX = (j) => colX(COLS - H.AREAS + j);
 
   function makeCard(c) {
     const el = document.createElement('div');
@@ -208,9 +219,16 @@
     };
     mk('s', 'slot-stock', '↻');
     mk('w', 'slot-waste');
-    for (let i = 0; i < 7; i++) mk('t' + i, 'slot-tab', '<span lang="ko">첫</span>');
-    const all = [].concat(state.stock, state.waste, ...state.tableau).sort((a, b) => a.id - b.id);
-    all.forEach((c) => { const el = makeCard(c); els.set(c.id, el); board.appendChild(el); });
+    for (let i = 0; i < 7; i++) mk('t' + i, 'slot-tab');
+    for (let j = 0; j < H.AREAS; j++) {
+      mk('a' + j, 'slot-area', '<span lang="ko">첫</span>');
+      const p = document.createElement('div');
+      p.className = 'hg-progress';
+      p.lang = 'ko';
+      board.appendChild(p);
+      progress[j] = p;
+    }
+    allCards(state).sort((a, b) => a.id - b.id).forEach((c) => { const el = makeCard(c); els.set(c.id, el); board.appendChild(el); });
   }
 
   function place(el, x, y, z) {
@@ -223,23 +241,24 @@
     const W = board.clientWidth;
     if (!W) return;
     const gap = Math.max(5, Math.min(14, W * 0.018));
-    const cw = Math.min(104, (W - gap * 6) / 7);
+    const cw = Math.min(104, (W - gap * (COLS - 1)) / COLS);
     const ch = Math.round(cw * 1.4);
-    Object.assign(L, { cw, ch, gap, x0: (W - (cw * 7 + gap * 6)) / 2, y0: ch + gap * 1.8 });
+    Object.assign(L, { cw, ch, gap, x0: (W - (cw * COLS + gap * (COLS - 1))) / 2, y0: ch + Math.max(16, cw * 0.26) + gap * 1.8 });
     board.style.setProperty('--cw', cw + 'px');
     board.style.setProperty('--ch', ch + 'px');
     board.classList.toggle('small-cards', cw < 66);
 
     // Cards still on the table; collected ones are removed from the DOM.
-    const present = new Set([].concat(state.stock, state.waste, ...state.tableau).map((c) => c.id));
+    const present = new Set(allCards(state).map((c) => c.id));
     els.forEach((el, id) => { if (!present.has(id)) { el.remove(); els.delete(id); } });
-    [].concat(state.stock, state.waste, ...state.tableau).forEach((c) => {
+    allCards(state).forEach((c) => {
       if (!els.has(c.id)) { const el = makeCard(c); els.set(c.id, el); board.appendChild(el); }
     });
 
     place(slots.s, colX(0), 0, 0);
     place(slots.w, colX(1), 0, 0);
     for (let i = 0; i < 7; i++) place(slots['t' + i], colX(i), L.y0, 0);
+    for (let j = 0; j < H.AREAS; j++) place(slots['a' + j], areaX(j), 0, 0);
     slots.s.textContent = !state.stock.length && state.waste.length ? '↻' : '';
 
     const setCard = (c, ref, k, x, y, z, focus) => {
@@ -258,22 +277,24 @@
     state.stock.forEach((c, k) => setCard(c, 's', k, colX(0), 0, 1 + k, k === state.stock.length - 1));
     state.waste.forEach((c, k) => setCard(c, 'w', k, colX(1), 0, 100 + k, k === state.waste.length - 1));
 
-    const limit = Math.max(window.innerHeight - 160, L.y0 + ch * 3.4);
     const rects = {};
+    state.areas.forEach((area, j) => {
+      area.forEach((c, k) => setCard(c, 'a' + j, k, areaX(j), 0, 200 + k, false));
+      rects['a' + j] = { x: areaX(j), y: 0, w: cw, h: ch };
+      const p = progress[j];
+      p.style.transform = 'translate(' + areaX(j) + 'px,' + (ch + 5) + 'px)';
+      p.innerHTML = area.length
+        ? H.blocks(wordOf(area[0])).map((s, k) => (k < area.length ? '<b>' + s + '</b>' : '<i></i>')).join('')
+        : '';
+    });
+
     let bottom = L.y0 + ch;
     state.tableau.forEach((col, i) => {
-      const s = faceUpStart(col);
-      const downs = s, ups = Math.max(0, col.length - s - 1);
-      const downOff = ch * 0.12;
-      let upOff = ch * (roman ? 0.54 : 0.4);
-      if (ups && L.y0 + downs * downOff + ups * upOff + ch > limit) upOff = Math.max(ch * (roman ? 0.46 : 0.34), (limit - L.y0 - ch - downs * downOff) / ups);
-      let y = L.y0;
       col.forEach((c, k) => {
-        setCard(c, 't' + i, k, colX(i), y, 300 + k, c.up && k === s);
-        if (k < col.length - 1) y += c.up ? upOff : downOff;
+        const y = L.y0 + k * ch * 0.14;
+        setCard(c, 't' + i, k, colX(i), y, 300 + k, k === col.length - 1);
+        bottom = Math.max(bottom, y + ch);
       });
-      rects['t' + i] = { x: colX(i), y: L.y0, w: cw, h: Math.max(ch, y - L.y0 + ch) };
-      bottom = Math.max(bottom, y + ch);
     });
     L.rects = rects;
     board.style.height = Math.ceil(bottom + 8) + 'px';
@@ -297,6 +318,10 @@
     $('.hg-done', root).textContent = state.done.length;
     $('.hg-total', root).textContent = deal.words.length;
     $('.hg-moves', root).textContent = state.moves;
+    $('.hg-open', root).textContent = state.areas.filter((a) => a.length).length;
+    $('.hg-areas', root).textContent = H.AREAS;
+    stuckBar.hidden = !stuck();
+    $('[data-hg="unstick"]', root).hidden = !history.length;
     $('[data-hg="undo"]', root).disabled = !history.length || state.won;
   }
 
@@ -382,7 +407,7 @@
   let tipFor = null, hoverTimer = 0, holdTimer = 0, tipHideTimer = 0;
 
   function cardById(id) {
-    return [].concat(state.stock, state.waste, ...state.tableau).find((c) => c.id === id);
+    return allCards(state).find((c) => c.id === id);
   }
 
   function showTip(el) {
@@ -449,11 +474,12 @@
   // ---------- Input ----------
   function tap(ref, idx, el) {
     if (ref === 's') { draw(); return; }
-    const g = grab(ref, idx);
-    if (!g) return;
-    const to = target(g);
-    if (to) move(g, to);
-    else nope(el);
+    const card = playable(ref, idx);
+    if (!card) return;
+    const to = target(card);
+    if (to) { move(ref, to); return; }
+    nope(el);
+    if (card.i === 0) toast(H.AREAS === 1 ? 'Finish your open word first.' : 'All ' + H.AREAS + ' areas are in use. Finish a word to free one!');
   }
 
   let drag = null;
@@ -466,9 +492,8 @@
     if (bx >= colX(0) && bx <= colX(0) + L.cw && by >= 0 && by <= L.ch) { draw(); return; }
     if (el.classList.contains('slot')) return;
     const ref = el.dataset.pile, idx = +el.dataset.idx;
-    const g = grab(ref, idx);
-    const cards = g ? pile(ref).slice(g.start).map((c) => els.get(c.id)) : [];
-    drag = { el, ref, idx, g, x: e.clientX, y: e.clientY, moved: false, held: false, cards, starts: cards.map((c) => [c._x, c._y]) };
+    const card = playable(ref, idx);
+    drag = { el, ref, idx, card, x: e.clientX, y: e.clientY, x0: el._x, y0: el._y, moved: false, held: false };
     board.setPointerCapture(e.pointerId);
     hideTip();
     if (e.pointerType !== 'mouse' && el.classList.contains('up')) {
@@ -477,16 +502,14 @@
     }
   });
   board.addEventListener('pointermove', (e) => {
-    if (!drag || !drag.cards.length) return;
+    if (!drag || !drag.card) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < 6) return;
     if (!drag.moved) hideTip();
     drag.moved = true;
-    drag.cards.forEach((el, k) => {
-      el.classList.add('dragging');
-      el.style.transform = 'translate(' + (drag.starts[k][0] + dx) + 'px,' + (drag.starts[k][1] + dy) + 'px)';
-      el.style.zIndex = 1000 + k;
-    });
+    drag.el.classList.add('dragging');
+    drag.el.style.transform = 'translate(' + (drag.x0 + dx) + 'px,' + (drag.y0 + dy) + 'px)';
+    drag.el.style.zIndex = 1000;
   });
   const endDrag = (e, cancelled) => {
     if (!drag) return;
@@ -497,15 +520,15 @@
     if (!d.moved) { if (!cancelled) tap(d.ref, d.idx, d.el); return; }
     let best = null, area = 0;
     if (!cancelled) {
-      const x = d.starts[0][0] + (e.clientX - d.x), y = d.starts[0][1] + (e.clientY - d.y);
+      const x = d.x0 + (e.clientX - d.x), y = d.y0 + (e.clientY - d.y);
       for (const ref in L.rects) {
         const r = L.rects[ref];
         const ox = Math.min(x + L.cw, r.x + r.w) - Math.max(x, r.x);
         const oy = Math.min(y + L.ch, r.y + r.h) - Math.max(y, r.y);
-        if (ox > 0 && oy > 0 && ox * oy > area && legal(d.g, ref)) { best = ref; area = ox * oy; }
+        if (ox > 0 && oy > 0 && ox * oy > area && fits(d.card, pile(ref))) { best = ref; area = ox * oy; }
       }
     }
-    if (!(best && move(d.g, best))) render();
+    if (!(best && move(d.ref, best))) render();
   };
   board.addEventListener('pointerup', (e) => endDrag(e, false));
   board.addEventListener('pointercancel', (e) => endDrag(e, true));
@@ -517,9 +540,9 @@
     tap(el.dataset.pile, +el.dataset.idx, el);
   });
 
-  function newGame() {
-    if (state.moves > 0 && !state.won && !confirm('Start a new game? This one will be lost.')) return;
-    state = freshGame();
+  function newGame(again) {
+    if (state.moves > 0 && !state.won && !stuck() && !confirm('Start a new game? This one will be lost.')) return;
+    state = freshGame(again && state);
     deal = H.dealFromSeed(state.seed);
     history = [];
     lastSpelled = null;
@@ -534,7 +557,8 @@
     if (!b) return;
     const act = b.dataset.hg;
     if (act === 'new') newGame();
-    else if (act === 'undo') undo();
+    else if (act === 'retry') newGame(true);
+    else if (act === 'undo' || act === 'unstick') undo();
     else if (act === 'roman') {
       roman = !roman;
       save(ROMAN_KEY, roman);
