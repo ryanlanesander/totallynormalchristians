@@ -1,16 +1,17 @@
 #!/usr/bin/env node
-/* Finds Hangeul Solitaire deals that are provably winnable and writes hangeul-deals-data.js.
+/* Finds Hangeul Solitaire deals that are winnable but not automatic, and writes
+   hangeul-deals-data.js.
 
    Rules (same as hangeul.js):
    - The last block of any column, and the top of the waste, can be played.
-   - A word's first block opens an empty area; later blocks go on the block right before
-     them in the word. At most H.AREAS words can be open at once.
-   - A finished word frees its area. Spell every word to win.
-   - Blocks can't be stacked on columns. The stock draws one block at a time, with
-     unlimited passes.
+   - A starting block opens an empty area; later blocks build a word there. Every open area
+     must still be able to become a different word from the ones left (H.fits).
+   - A finished word frees its area. At most H.AREAS words can be open at once.
+   - The stock draws one block at a time, with unlimited passes. Spell every word to win.
 
-   A solver plays each candidate deal; a separate referee replays the solver's plays with
-   the rules above and keeps the deal only if the replay spells every word.
+   A casual bot plays each candidate deal many times, continuing open words when it can and
+   otherwise opening one at random. A deal is kept if the bot wins between MIN_WINS and
+   MAX_WINS of its games, and a separate referee can replay one of those wins.
 
    Usage: node tools/find-hangeul-deals.js [count=250]
 */
@@ -21,94 +22,74 @@ const crypto = require('crypto');
 const H = require('../hangeul-deal.js');
 
 const COUNT = +(process.argv[2] || 250);
-const NODE_LIMIT = 200000;
+const GAMES = 40, MIN_WINS = 12, MAX_WINS = 34;
 
-function setup(seed) {
+// ---------- Casual bot ----------
+/* Unlimited one-at-a-time passes make every stock block reachable, so the bot treats the
+   stock as a set. Returns its plays as [block, area, column or 'stock'], or null if stuck. */
+function casualGame(seed) {
   const d = H.dealFromSeed(seed);
-  const len = d.words.map((k) => H.blocks(H.WORDS[k]).length);
-  return { d, len };
+  let left = d.words.map((k) => H.WORDS[k].ko);
+  const areas = new Array(H.AREAS).fill('');
+  const plays = [];
+  for (;;) {
+    const sources = d.tableau.map((c, from) => [c, c.length - 1, from]).filter(([c]) => c.length)
+      .concat(d.stock.map((_, i) => [d.stock, i, 'stock']));
+    const build = [], open = [];
+    for (const [pile, i, from] of sources) {
+      const s = pile[i].s;
+      const order = areas.map((_, j) => j).sort((a, b) => !areas[a] - !areas[b]);
+      const j = order.find((k) => H.fits(s, areas, k, left));
+      if (j !== undefined) (areas[j] ? build : open).push([pile, i, from, j]);
+    }
+    const options = build.length ? build : open;
+    if (!options.length) return left.length ? null : plays;
+    const [pile, i, from, j] = options[Math.floor(Math.random() * options.length)];
+    const { s } = pile.splice(i, 1)[0];
+    plays.push([s, j, from]);
+    areas[j] += s;
+    if (left.includes(areas[j])) { left = left.filter((w) => w !== areas[j]); areas[j] = ''; }
+  }
 }
 
-// ---------- Solver ----------
-/* Unlimited one-at-a-time passes make every stock block reachable, so the stock is treated
-   as a set. Playing the next block of an open word never hurts, so the only real choice is
-   which word to open. Returns the blocks in playing order as [w, i, column or 'stock']. */
-function solve(seed) {
-  const { d, len } = setup(seed);
-  const total = d.words.length;
-  const seen = new Set();
-  let nodes = 0;
-
-  // next[w] is the block index word w needs; h[c] is how many blocks column c has left.
-  function search(next, h, inStock, path) {
-    next = next.slice(); h = h.slice(); inStock = new Set(inStock); path = path.slice();
-    const sources = () => {
-      const out = [];
-      h.forEach((n, c) => { if (n) out.push([d.tableau[c][n - 1], c]); });
-      inStock.forEach((card) => out.push([card, 'stock']));
-      return out;
-    };
-    const play = ([card, from]) => {
-      if (from === 'stock') inStock.delete(card); else h[from]--;
-      next[card.w]++;
-      path.push([card.w, card.i, from]);
-    };
-    for (;;) {
-      const m = sources().find(([card]) => card.i > 0 && next[card.w] === card.i);
-      if (!m) break;
-      play(m);
-    }
-    if (next.every((n, w) => n === len[w])) return path;
-    if (next.filter((n, w) => n > 0 && n < len[w]).length >= H.AREAS) return null;
-    // What has been played is fully described by next, so it identifies the position.
-    const key = next.join('');
-    if (seen.has(key) || ++nodes > NODE_LIMIT) return null;
-    seen.add(key);
-    for (const [card, from] of sources().filter(([c]) => c.i === 0)) {
-      const n2 = next.slice(), h2 = h.slice(), s2 = new Set(inStock);
-      n2[card.w]++;
-      if (from === 'stock') s2.delete(card); else h2[from]--;
-      const won = search(n2, h2, s2, path.concat([[card.w, card.i, from]]));
-      if (won) return won;
-    }
-    return null;
+function judge(seed) {
+  let wins = 0, plays = null;
+  for (let g = 0; g < GAMES; g++) {
+    const p = casualGame(seed);
+    if (p) { wins++; plays = p; }
   }
-  return search(new Array(total).fill(0), d.tableau.map((c) => c.length), new Set(d.stock), []);
+  return { wins, plays };
 }
 
 // ---------- Referee: replays the plays with real piles, drawing through the stock ----------
 function verify(seed, plays) {
-  const { d, len } = setup(seed);
-  const t = d.tableau, areas = Array.from({ length: H.AREAS }, () => []), done = new Set();
+  const d = H.dealFromSeed(seed);
+  const t = d.tableau, areas = new Array(H.AREAS).fill('');
+  const left = new Set(d.words.map((k) => H.WORDS[k].ko));
   let st = d.stock, wa = [];
-  for (const [w, i, from] of plays) {
-    const fail = (why) => { throw new Error('seed ' + seed + ' block ' + w + '.' + i + ' from ' + from + ': ' + why); };
-    const is = (c) => !!c && c.w === w && c.i === i;
-    let src = wa;
+  for (const [s, j, from] of plays) {
+    const fail = (why) => { throw new Error('seed ' + seed + ' block ' + s + ' from ' + from + ': ' + why); };
+    let src = t[from];
     if (from === 'stock') {
-      for (let draws = 2 * (st.length + wa.length) + 1; !is(wa[wa.length - 1]); draws--) {
+      for (let draws = 2 * (st.length + wa.length) + 1; !wa.length || wa[wa.length - 1].s !== s; draws--) {
         if (draws < 0) fail('not in the stock');
         if (!st.length) { st = wa.reverse(); wa = []; }
         wa.push(st.pop());
       }
       src = wa;
-
-    } else {
-      src = t[from];
-      if (!is(src[src.length - 1]) || !src[src.length - 1].up) fail('not showing');
-    }
-    const area = areas.find((a) => (i === 0 ? !a.length : a.length && a[0].w === w && a.length === i));
-    if (!area) fail('no area for it');
-    area.push(src.pop());
+    } else if (!src.length || !src[src.length - 1].up || src[src.length - 1].s !== s) fail('not showing');
+    if (!H.fits(s, areas, j, [...left])) fail('does not fit there');
+    areas[j] += src.pop().s;
     if (from !== 'stock' && src.length) src[src.length - 1].up = true;
-    if (area.length === len[w]) { done.add(w); area.length = 0; }
+    if (left.delete(areas[j])) areas[j] = '';
   }
-  const left = st.length + wa.length + t.reduce((n, c) => n + c.length, 0);
-  if (done.size !== d.words.length || left) throw new Error('seed ' + seed + ': replay did not spell every word');
+  if (left.size || st.length || wa.length || t.some((c) => c.length) || areas.some(Boolean)) {
+    throw new Error('seed ' + seed + ': replay did not spell every word');
+  }
   return true;
 }
 
-module.exports = { solve, verify };
+module.exports = { judge, verify };
 if (require.main === module) main();
 
 function main() {
@@ -118,12 +99,12 @@ function main() {
   while (found.length < COUNT) {
     const seed = crypto.randomBytes(4).readUInt32LE(0);
     tried++;
-    const plays = solve(seed);
-    if (plays && verify(seed, plays)) found.push(seed);
-    if (tried % 50 === 0) process.stderr.write(`${found.length}/${COUNT} winnable of ${tried} tried (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`);
+    const { wins, plays } = judge(seed);
+    if (wins >= MIN_WINS && wins <= MAX_WINS && verify(seed, plays)) found.push(seed);
+    if (tried % 200 === 0) process.stderr.write(`${found.length}/${COUNT} kept of ${tried} tried (${((Date.now() - t0) / 1000).toFixed(0)}s)\n`);
   }
   fs.writeFileSync(path.join(__dirname, '..', 'hangeul-deals-data.js'),
-    '/* Generated by tools/find-hangeul-deals.js. Every seed here is a Hangeul Solitaire deal the solver has won. */\n' +
+    '/* Generated by tools/find-hangeul-deals.js. Every seed here is a Hangeul Solitaire deal that has been won. */\n' +
     'window.TNC_HANGEUL_DEALS = ' + JSON.stringify(found) + ';\n');
   console.log(`${found.length} of ${tried} tried; ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }

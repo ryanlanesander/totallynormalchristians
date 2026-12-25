@@ -1,5 +1,6 @@
-/* Hangeul Solitaire: send Hangeul syllable blocks to the word areas, in order, to spell
-   Korean words. Any block showing can be played, but only H.AREAS words can be open at once. */
+/* Hangeul Solitaire: each game drills a few starting syllable blocks. Send blocks to the word
+   areas, in order, to spell every word that starts with them. Any block showing can be played,
+   but only H.AREAS words can be open at once. Matching blocks are interchangeable. */
 (() => {
   'use strict';
   const { load, save, addCoins, randInt, toast, coinShower, reduceMotion, $, $$ } = window.TNC;
@@ -7,7 +8,7 @@
   const root = document.getElementById('play-hangeul');
   if (!root || !H) return;
 
-  const GAME_KEY = 'tnc.hangeul.v2';
+  const GAME_KEY = 'tnc.hangeul.v3';
   const RECENT_KEY = 'tnc.hangeul.recent';
   const ROMAN_KEY = 'tnc.hangeul.roman';
   const COINS_PER_WORD = 10;
@@ -40,13 +41,13 @@
     const d = H.dealFromSeed(seed);
     // Replaying a deal keeps its paid words, so a word only ever pays once.
     return {
-      v: 2, seed, stock: d.stock, waste: [], tableau: d.tableau, areas: emptyAreas(),
+      v: 3, seed, stock: d.stock, waste: [], tableau: d.tableau, areas: emptyAreas(),
       done: [], paid: again ? again.paid : [], moves: 0, won: false, winPaid: false
     };
   }
 
   function valid(s) {
-    if (!s || s.v !== 2 || typeof s.seed !== 'number' || !Array.isArray(s.tableau) || s.tableau.length !== 7) return false;
+    if (!s || s.v !== 3 || typeof s.seed !== 'number' || !Array.isArray(s.tableau) || s.tableau.length !== 7) return false;
     if (!Array.isArray(s.areas) || s.areas.length !== H.AREAS) return false;
     const d = H.dealFromSeed(s.seed);
     const total = d.stock.length + d.tableau.reduce((n, c) => n + c.length, 0);
@@ -62,9 +63,9 @@
   let history = [];
   let roman = load(ROMAN_KEY, true) !== false;
 
-  const wordOf = (c) => H.WORDS[deal.words[c.w]];
-  const syllable = (c) => H.blocks(wordOf(c))[c.i];
-  const wordLen = (w) => H.blocks(H.WORDS[deal.words[w]]).length;
+  const wordAt = (w) => H.WORDS[deal.words[w]];
+  const spell = (area) => area.map((c) => c.s).join('');
+  const wordsLeft = () => deal.words.map((_, w) => w).filter((w) => !state.done.includes(w));
   const PILES = { t: 'tableau', a: 'areas' };
   const pile = (ref) => (ref === 's' ? state.stock : ref === 'w' ? state.waste : state[PILES[ref[0]]][+ref.slice(1)]);
 
@@ -76,16 +77,16 @@
     return idx === p.length - 1 && p[idx].up ? p[idx] : null;
   }
 
-  // A word's first block opens an empty area; each later block goes on the one before it.
-  function fits(card, area) {
-    if (!area.length) return card.i === 0;
-    const top = area[area.length - 1];
-    return top.w === card.w && card.i === top.i + 1;
+  // A first block opens an empty area; later blocks must still lead to a word left to spell.
+  function fits(card, j) {
+    return H.fits(card.s, state.areas.map(spell), j, wordsLeft().map((w) => wordAt(w).ko));
   }
 
+  // A tap builds on an open word when it can, and only then opens a new area.
   function target(card) {
-    const j = state.areas.findIndex((a) => fits(card, a));
-    return j < 0 ? null : 'a' + j;
+    const order = state.areas.map((_, j) => j).sort((a, b) => !state.areas[a].length - !state.areas[b].length);
+    const j = order.find((k) => fits(card, k));
+    return j === undefined ? null : 'a' + j;
   }
 
   // Every block in the stock and waste can be reached by drawing, so the game is stuck only
@@ -104,7 +105,7 @@
 
   function move(from, to) {
     const src = pile(from);
-    if (state.won || !src.length || !fits(src[src.length - 1], pile(to))) return false;
+    if (state.won || !src.length || !fits(src[src.length - 1], +to.slice(1))) return false;
     snapshot();
     pile(to).push(src.pop());
     if (from[0] === 't' && src.length) src[src.length - 1].up = true;
@@ -130,9 +131,9 @@
 
   // A finished word lifts off onto the word list and frees its area.
   function collect(j) {
-    const area = state.areas[j];
-    const w = area[0].w;
-    if (area.length < wordLen(w)) return;
+    const ko = spell(state.areas[j]);
+    const w = wordsLeft().find((k) => wordAt(k).ko === ko);
+    if (w === undefined) return;
     state.areas[j] = [];
     state.done.push(w);
     liftOff(j, w);
@@ -145,7 +146,7 @@
     el.className = 'hg-lift';
     el.lang = 'ko';
     el.setAttribute('aria-hidden', 'true');
-    el.textContent = H.WORDS[deal.words[w]].ko;
+    el.textContent = wordAt(w).ko;
     el.style.left = areaX(j) + L.cw / 2 + 'px';
     el.style.top = L.ch / 2 + 'px';
     board.appendChild(el);
@@ -153,7 +154,7 @@
   }
 
   function celebrateWord(w) {
-    const word = H.WORDS[deal.words[w]];
+    const word = wordAt(w);
     let coins = 0;
     if (!state.paid.includes(w)) { state.paid.push(w); coins = COINS_PER_WORD; addCoins(coins); }
     toast('✨ ' + word.ko + (roman ? ' (' + word.rom + ')' : '') + ' means “' + word.en + '”!' + (coins ? ' +' + coins : ''));
@@ -195,8 +196,8 @@
 
   function makeCard(c) {
     const el = document.createElement('div');
-    const s = syllable(c);
-    const r = wordOf(c).syl[c.i];
+    const s = c.s;
+    const r = H.sound(s);
     el.className = 'card hcard';
     el.dataset.id = c.id;
     el.innerHTML =
@@ -271,7 +272,7 @@
       el.tabIndex = focus ? 0 : -1;
       if (focus) {
         el.setAttribute('role', 'button');
-        el.setAttribute('aria-label', ref === 's' ? 'Draw a block' : syllable(c) + (roman ? ' (' + wordOf(c).syl[c.i] + ')' : ''));
+        el.setAttribute('aria-label', ref === 's' ? 'Draw a block' : c.s + (roman ? ' (' + H.sound(c.s) + ')' : ''));
       } else { el.removeAttribute('role'); el.removeAttribute('aria-label'); }
     };
     state.stock.forEach((c, k) => setCard(c, 's', k, colX(0), 0, 1 + k, k === state.stock.length - 1));
@@ -283,9 +284,7 @@
       rects['a' + j] = { x: areaX(j), y: 0, w: cw, h: ch };
       const p = progress[j];
       p.style.transform = 'translate(' + areaX(j) + 'px,' + (ch + 5) + 'px)';
-      p.innerHTML = area.length
-        ? H.blocks(wordOf(area[0])).map((s, k) => (k < area.length ? '<b>' + s + '</b>' : '<i></i>')).join('')
-        : '';
+      p.innerHTML = area.length ? progressHtml(spell(area)) : '';
     });
 
     let bottom = L.y0 + ch;
@@ -300,9 +299,16 @@
     board.style.height = Math.ceil(bottom + 8) + 'px';
   }
 
+  // The word so far, with a dot for each block still to come once the length is certain.
+  function progressHtml(sofar) {
+    const lengths = new Set(wordsLeft().map((w) => wordAt(w).ko).filter((ko) => ko.startsWith(sofar)).map((ko) => ko.length));
+    const more = lengths.size === 1 ? '<i></i>'.repeat([...lengths][0] - sofar.length) : '<span>…</span>';
+    return '<b>' + sofar + '</b>' + more;
+  }
+
   function renderWords() {
-    wordList.innerHTML = deal.words.map((k, w) => {
-      const word = H.WORDS[k];
+    const chip = (w) => {
+      const word = wordAt(w);
       const done = state.done.includes(w);
       return '<li><button type="button" class="wchip' + (done ? ' done' : '') + (w === lastSpelled ? ' fresh' : '') +
         (w === mnemonicFor ? ' open' : '') + '" data-w="' + w + '" aria-expanded="' + (w === mnemonicFor) + '" aria-label="' +
@@ -312,6 +318,12 @@
         '<span class="w-rom">' + word.rom + '</span>' +
         '<span class="w-en">' + word.en + '</span>' +
         (done ? '<span class="w-check" aria-hidden="true">✓</span>' : '') + '</button></li>';
+    };
+    wordList.innerHTML = deal.focus.map((b) => {
+      const ws = deal.words.map((_, w) => w).filter((w) => wordAt(w).ko.startsWith(b));
+      const all = ws.every((w) => state.done.includes(w));
+      return '<div class="wgroup' + (all ? ' done' : '') + '"><div class="wg-block"><b lang="ko">' + b + '</b>' +
+        '<span class="wg-rom">' + H.sound(b) + '</span></div><ul aria-label="Words that start with ' + b + '">' + ws.map(chip).join('') + '</ul></div>';
     }).join('');
     lastSpelled = null; // celebrate a word once, not on every later move
     if (mnemonicFor !== null) openMnemonic(mnemonicFor);
@@ -349,7 +361,7 @@
   let mnemonicFor = null;
 
   function openMnemonic(w) {
-    const word = H.WORDS[deal.words[w]];
+    const word = wordAt(w);
     mnemonicFor = w;
     mnemonic.innerHTML =
       '<button type="button" class="mn-close" data-hg="mn-close" aria-label="Close">×</button>' +
@@ -402,7 +414,7 @@
     }
   });
 
-  // ---------- Word hint: which word does this block belong to? ----------
+  // ---------- Block hint: how it sounds, and which words use it ----------
   const tip = $('.hg-tip', root);
   let tipFor = null, hoverTimer = 0, holdTimer = 0, tipHideTimer = 0;
 
@@ -414,13 +426,12 @@
     const c = el && cardById(+el.dataset.id);
     if (!c || !c.up || state.won) return;
     clearTimeout(tipHideTimer);
-    const word = wordOf(c);
-    const b = H.blocks(word);
+    // Every word left that uses this block, wherever it falls in the word.
+    const uses = wordsLeft().filter((w) => wordAt(w).ko.includes(c.s));
     tip.innerHTML =
-      '<span class="tip-emoji" aria-hidden="true">' + word.emoji + '</span>' +
-      '<span class="tip-ko" lang="ko">' + b.map((s, k) => (k === c.i ? '<mark>' + s + '</mark>' : s)).join('') + '</span>' +
-      '<span class="tip-rom">' + word.syl.map((r, k) => (k === c.i ? '<mark>' + r + '</mark>' : r)).join('·') + '</span>' +
-      '<span class="tip-en">“' + word.en + '” · block ' + (c.i + 1) + ' of ' + b.length + '</span>';
+      '<span class="tip-ko" lang="ko">' + c.s + '</span><span class="tip-rom">' + H.sound(c.s) + '</span>' +
+      uses.map((w) => '<span class="tip-word"><span aria-hidden="true">' + wordAt(w).emoji + '</span> <span lang="ko">' +
+        wordAt(w).ko.split(c.s).join('<mark>' + c.s + '</mark>') + '</span> ' + wordAt(w).en + '</span>').join('');
     tip.hidden = false;
     const tr = root.querySelector('.hangeul-table').getBoundingClientRect();
     const cr = el.getBoundingClientRect();
@@ -433,8 +444,7 @@
     tip.style.left = x + 'px';
     tip.style.top = y + 'px';
     $$('.wchip.hint', wordList).forEach((li) => li.classList.remove('hint'));
-    const chip = wordList.querySelector('[data-w="' + c.w + '"]');
-    if (chip) chip.classList.add('hint');
+    uses.forEach((w) => wordList.querySelector('[data-w="' + w + '"]').classList.add('hint'));
     tipFor = el;
   }
 
@@ -464,7 +474,7 @@
     const to = e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('.hcard');
     if (from && from !== to) hideTip();
   });
-  // Keyboard: focusing a block shows its word.
+  // Keyboard: focusing a block shows its words.
   board.addEventListener('focusin', (e) => {
     const el = e.target.closest('.hcard.up');
     if (el && el.matches(':focus-visible')) showTip(el); // keyboard focus only, not clicks
@@ -479,7 +489,8 @@
     const to = target(card);
     if (to) { move(ref, to); return; }
     nope(el);
-    if (card.i === 0) toast(H.AREAS === 1 ? 'Finish your open word first.' : 'All ' + H.AREAS + ' areas are in use. Finish a word to free one!');
+    const full = state.areas.every((a) => a.length);
+    if (full && deal.focus.includes(card.s)) toast(H.AREAS === 1 ? 'Finish your open word first.' : 'All ' + H.AREAS + ' areas are in use. Finish a word to free one!');
   }
 
   let drag = null;
@@ -516,7 +527,7 @@
     const d = drag;
     drag = null;
     clearTimeout(holdTimer);
-    if (d.held) { hideTip(1400); return; } // a press-and-hold shows the word; it doesn't move the block
+    if (d.held) { hideTip(1400); return; } // a press-and-hold shows the hint; it doesn't move the block
     if (!d.moved) { if (!cancelled) tap(d.ref, d.idx, d.el); return; }
     let best = null, area = 0;
     if (!cancelled) {
@@ -525,7 +536,7 @@
         const r = L.rects[ref];
         const ox = Math.min(x + L.cw, r.x + r.w) - Math.max(x, r.x);
         const oy = Math.min(y + L.ch, r.y + r.h) - Math.max(y, r.y);
-        if (ox > 0 && oy > 0 && ox * oy > area && fits(d.card, pile(ref))) { best = ref; area = ox * oy; }
+        if (ox > 0 && oy > 0 && ox * oy > area && fits(d.card, +ref.slice(1))) { best = ref; area = ox * oy; }
       }
     }
     if (!(best && move(d.ref, best))) render();
