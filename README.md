@@ -13,6 +13,16 @@ The website for [totallynormalchristians.com](https://totallynormalchristians.co
 - `tower.js`: Bingsoo Tower, a catch-and-stack game: slide the bowl to catch falling toppings, reach the order height, then catch the cream crown to serve. The pepper shaker costs a life (3 lives).
 - `hangeul.js`, `hangeul-deal.js` and `hangeul-deals-data.js`: Hangeul Solitaire, a drill for syllable blocks. Each game picks 4 starting blocks and up to 4 words for each (`FOCUS` and `PER_FOCUS`). The word list, with romanizations, meanings, emojis and memory tips, is `WORDS` in `hangeul-deal.js`; give any new starting block at least 4 words. Any block showing in any pile can be played: a starting block opens an empty area, and later blocks build a word there. Matching blocks are interchangeable, so an open area can become any word left that fits. A finished word frees its area. Only 5 words can be open at once (`AREAS`). When nothing can be played, the game offers an undo or a restart of the same deal. A switch shows or hides romanizations; blocks show how they sound alone, and words show how they're really pronounced. `tools/find-hangeul-deals.js` picks the deals: a bot making simple choices plays each one many times, and a deal is kept if the bot wins neither too rarely nor too often and a referee can replay one of its wins. After changing the words or any of those numbers, run `node tools/find-hangeul-deals.js 300` to rebuild the list.
 
+## Rosy Bingsoo Town
+
+A game on its own page, `/bingsoo-town`: grow crops, turn them into toppings, build bingsoo for customers, and spend the coins on land, buildings and decorations. It isn't linked from the home page yet. Its coins are separate from the site's coin wallet.
+
+- `bingsoo-town.js`: the game. The lists at the top are the whole balance: goods, growing times, recipes, prices, land, levels and Eun's goals.
+- `bingsoo-town-scene.js`: everything drawn on the canvas (buildings, people, ground).
+- `bingsoo-town-art.js`: the small drawings. Portraits, toppings and bowls are copied from `index.html`, so change them in both places.
+- `bingsoo-town.html` and `bingsoo-town.css`: the page, buttons and panels.
+- The town is saved in the player's browser (`tnc.bingsooTown.v1`) with clock times, so crops and kitchens keep going while the page is closed.
+
 ## Coins and issues
 
 - A solitaire win pays 100 coins (150 in Draw 3), plus 25 if finished in under 5 minutes.
