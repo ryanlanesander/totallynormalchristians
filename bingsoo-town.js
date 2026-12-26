@@ -1,0 +1,921 @@
+/* Rosy Bingsoo Town: grow, make, serve and build around the shop.
+   The lists at the top (GOODS, CROPS, BUILDINGS, RECIPES, SHOP_ITEMS, REGIONS, GOALS) are the whole balance of the game.
+   Everything runs on saved clock times, so crops and kitchens keep going while the page is closed. */
+(() => {
+  'use strict';
+  const { P, HW, HH, pic, label, bubble, INK } = window.TOWN_SCENE;
+  const Scene = window.TOWN_SCENE;
+  const $ = (id) => document.getElementById(id);
+  const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  // ---------- What exists ----------
+  const GOODS = {
+    redbean: 'Red beans', strawberry: 'Strawberries', rice: 'Rice', soybean: 'Soybeans', sesame: 'Black sesame',
+    ice: 'Ice block', shaved: 'Shaved ice', paste: 'Red bean paste', tteok: 'Rice cakes',
+    soypowder: 'Soybean powder', sesamepowder: 'Sesame powder',
+    bowl_redbean: 'Red bean bingsoo', bowl_strawberry: 'Strawberry bingsoo', bowl_injeolmi: 'Injeolmi bingsoo', bowl_sesame: 'Black sesame bingsoo'
+  };
+  // secs: growing time. Every plot gives 2.
+  const CROPS = {
+    redbean: { level: 1, secs: 10 }, strawberry: { level: 2, secs: 20 }, rice: { level: 3, secs: 25 },
+    soybean: { level: 4, secs: 35 }, sesame: { level: 5, secs: 45 }
+  };
+  const HARVEST = 2;
+  const BUILDINGS = {
+    shop: { name: 'Rosy Bingsoo', size: [3, 3], tall: 155, verb: 'Build', text: 'Put the toppings on the ice and the bowl is ready to serve.' },
+    icehouse: { name: 'Ice house', size: [2, 2], tall: 62, verb: 'Cut', text: 'Cool and dark, and always full of ice.' },
+    shaver: { name: 'Ice shaver', size: [2, 2], tall: 100, verb: 'Shave', text: 'Turns a block of ice into a fluffy heap.' },
+    pot: { name: 'Bean pot', size: [2, 2], tall: 66, verb: 'Simmer', text: 'Simmers red beans until they are sweet and soft.' },
+    mortar: { name: 'Rice cake mortar', size: [2, 2], tall: 60, verb: 'Pound', text: 'Pounds rice into chewy rice cakes.' },
+    millstone: { name: 'Millstone', size: [2, 2], tall: 64, verb: 'Grind', text: 'Grinds soybeans and sesame into powder.' }
+  };
+  const RECIPES = [
+    { out: 'ice', at: 'icehouse', level: 1, secs: 6, needs: {} },
+    { out: 'shaved', at: 'shaver', level: 1, secs: 6, needs: { ice: 1 } },
+    { out: 'paste', at: 'pot', level: 1, secs: 10, needs: { redbean: 2 } },
+    { out: 'tteok', at: 'mortar', level: 3, secs: 12, needs: { rice: 2 } },
+    { out: 'soypowder', at: 'millstone', level: 4, secs: 14, needs: { soybean: 2 } },
+    { out: 'sesamepowder', at: 'millstone', level: 5, secs: 16, needs: { sesame: 2 } },
+    { out: 'bowl_redbean', at: 'shop', level: 1, secs: 5, needs: { shaved: 1, paste: 1 }, coins: 18, xp: 7 },
+    { out: 'bowl_strawberry', at: 'shop', level: 2, secs: 6, needs: { shaved: 1, strawberry: 2 }, coins: 22, xp: 8 },
+    { out: 'bowl_injeolmi', at: 'shop', level: 4, secs: 8, needs: { shaved: 1, tteok: 1, soypowder: 1 }, coins: 48, xp: 14 },
+    { out: 'bowl_sesame', at: 'shop', level: 5, secs: 8, needs: { shaved: 1, tteok: 1, sesamepowder: 1 }, coins: 54, xp: 16 }
+  ];
+  const recipe = (out) => RECIPES.find((r) => r.out === out);
+  const QUEUE = 4;
+  // charm: each point adds 1% to what customers pay. max: how many you can own.
+  const SHOP_ITEMS = [
+    { type: 'plot', name: 'Garden plot', size: [1, 1], cost: 12, grow: 4, level: 1, max: 24 },
+    { type: 'mortar', name: 'Rice cake mortar', size: [2, 2], cost: 70, level: 3, max: 1 },
+    { type: 'millstone', name: 'Millstone', size: [2, 2], cost: 120, level: 4, max: 1 },
+    { type: 'house', name: 'Neighbour’s house', size: [2, 2], cost: 90, grow: 90, level: 2, max: 4, charm: 4 },
+    { type: 'flowers', name: 'Flower bed', size: [1, 1], cost: 15, level: 2, charm: 1 },
+    { type: 'lantern', name: 'Lantern', size: [1, 1], cost: 20, level: 2, charm: 1 },
+    { type: 'blossom', name: 'Cherry tree', size: [1, 1], cost: 35, level: 2, charm: 2 },
+    { type: 'jars', name: 'Sauce jars', size: [1, 1], cost: 30, level: 3, charm: 2 },
+    { type: 'bench', name: 'Bench', size: [1, 1], cost: 30, level: 3, charm: 2 },
+    { type: 'pine', name: 'Pine tree', size: [1, 1], cost: 25, level: 3, charm: 1 },
+    { type: 'persimmon', name: 'Persimmon tree', size: [1, 1], cost: 45, level: 4, charm: 3 },
+    { type: 'pond', name: 'Lily pond', size: [2, 2], cost: 100, level: 5, charm: 6 }
+  ];
+  const item = (type) => SHOP_ITEMS.find((i) => i.type === type);
+  const TALL = { house: 90, flowers: 24, lantern: 66, jars: 40, bench: 26, pine: 82, persimmon: 82, blossom: 80, pond: 12, plot: 10 };
+  const sizeOf = (type) => (BUILDINGS[type] || item(type)).size;
+  const nameOf = (type) => (BUILDINGS[type] || item(type)).name;
+  const REGIONS = [
+    { id: 'home', x: 7, y: 7, cost: 0, level: 1 },
+    { id: 'east', x: 14, y: 7, cost: 80, level: 3 },
+    { id: 'west', x: 0, y: 7, cost: 160, level: 4 },
+    { id: 'north', x: 7, y: 0, cost: 280, level: 5 },
+    { id: 'far-east', x: 14, y: 0, cost: 450, level: 6 },
+    { id: 'far-west', x: 0, y: 0, cost: 700, level: 7 }
+  ];
+  const LEVELS = [0, 0, 28, 75, 160, 300, 500, 760, 1080, 1480, 2000]; // total experience needed for each level
+  const FACES = [
+    { id: 'junho', name: 'Junho', lines: ['Is it ready yet?!', 'Gimme gimme gimme!', 'Extra everything, please!'] },
+    { id: 'jang', name: 'Jang', lines: ['Make it quick.', 'Hmph. The usual.', '...Please.'] },
+    { id: 'auntie', name: 'A neighbour', lines: ['One for the road, please!'] },
+    { id: 'grandpa', name: 'A neighbour', lines: ['Something nice and cold, please.'] },
+    { id: 'kid', name: 'A neighbour', lines: ['Yay, bingsoo!'] }
+  ];
+  const CART_AWAY = 45; // seconds Jang is gone with a delivery
+
+  // Eun's goals, in order. stat: a running count in S.stats. at: what the arrow points to.
+  const GOALS = [
+    { text: 'Tap a garden plot and plant red beans', stat: 'plant_redbean', n: 4, at: 'plot', coins: 5 },
+    { text: 'Pick the red beans when they pop up', stat: 'pick_redbean', n: 4, at: 'plot', coins: 5 },
+    { text: 'Simmer red bean paste in the bean pot', stat: 'make_paste', n: 1, at: 'pot', coins: 5 },
+    { text: 'Get a block of ice from the ice house', stat: 'make_ice', n: 1, at: 'icehouse', coins: 5 },
+    { text: 'Shave the ice in the ice shaver', stat: 'make_shaved', n: 1, at: 'shaver', coins: 5 },
+    { text: 'Build a red bean bingsoo at the shop', stat: 'make_bowl_redbean', n: 1, at: 'shop', coins: 10 },
+    { text: 'Serve it! Tap a customer who wants one', stat: 'serve', n: 1, at: 'guest', coins: 10 },
+    { text: 'Serve 3 customers', stat: 'serve', n: 3, at: 'guest', coins: 15 },
+    { text: 'Buy one more garden plot from Build', stat: 'build_plot', n: 1, at: 'build', coins: 15 },
+    { text: 'Reach level 2', level: 2, coins: 15 },
+    { text: 'Serve a strawberry bingsoo', stat: 'serve_bowl_strawberry', n: 1, at: 'shop', coins: 20 },
+    { text: 'Make the town pretty: put up 2 decorations', stat: 'decorate', n: 2, at: 'build', coins: 25 },
+    { text: 'Reach level 3', level: 3, coins: 40 },
+    { text: 'Buy the land next door', stat: 'land', n: 1, at: 'land', coins: 40 },
+    { text: 'Fill Jang’s cart and send it off', stat: 'cart', n: 1, at: 'cart', coins: 30 },
+    { text: 'Build the rice cake mortar', stat: 'build_mortar', n: 1, at: 'build', coins: 30 },
+    { text: 'Build the millstone', stat: 'build_millstone', n: 1, at: 'build', coins: 40 },
+    { text: 'Serve an injeolmi bingsoo', stat: 'serve_bowl_injeolmi', n: 1, at: 'shop', coins: 50 },
+    { text: 'Welcome a neighbour: build a house', stat: 'build_house', n: 1, at: 'build', coins: 50 },
+    { text: 'Serve a black sesame bingsoo', stat: 'serve_bowl_sesame', n: 1, at: 'shop', coins: 60 },
+    { text: 'Send Jang’s cart off 5 times', stat: 'cart', n: 5, at: 'cart', coins: 80 },
+    { text: 'Serve 40 customers', stat: 'serve', n: 40, at: 'guest', coins: 120 },
+    { text: 'Own every piece of land', stat: 'land', n: 5, at: 'land', coins: 300 }
+  ];
+
+  // ---------- Saving ----------
+  const KEY = 'tnc.bingsooTown.v1';
+  const now = () => Date.now();
+  function fresh() {
+    let id = 1;
+    const o = (type, x, y, more) => Object.assign({ id: id++, type, x, y }, more);
+    return {
+      coins: 30, xp: 0, level: 1, goods: {}, stats: {}, goal: 0, land: ['home'], sound: true, welcomed: false,
+      objs: [
+        o('shop', 7, 11, { jobs: [] }), o('icehouse', 7, 7, { jobs: [] }), o('shaver', 10, 9, { jobs: [] }), o('pot', 11, 7, { jobs: [] }),
+        o('plot', 12, 11), o('plot', 13, 11), o('plot', 12, 12), o('plot', 13, 12), o('plot', 12, 13), o('plot', 13, 13),
+        o('blossom', 13, 7), o('flowers', 10, 13), o('flowers', 9, 10)
+      ],
+      nextId: 50, guests: [], cart: null
+    };
+  }
+  let S;
+  try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+  if (!S || !Array.isArray(S.objs) || !S.objs.some((o) => o.type === 'shop')) S = fresh();
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } }
+
+  const have = (g) => S.goods[g] || 0;
+  const give = (g, n) => { S.goods[g] = have(g) + n; };
+  const canPay = (needs) => Object.keys(needs).every((g) => have(g) >= needs[g]);
+  const pay = (needs) => Object.keys(needs).forEach((g) => { S.goods[g] -= needs[g]; });
+  const count = (type) => S.objs.filter((o) => o.type === type).length;
+  const charm = () => S.objs.reduce((n, o) => n + ((item(o.type) || {}).charm || 0), 0);
+  const priceOf = (i) => i.cost + (i.grow || 0) * S.objs.filter((o) => o.type === i.type && o.bought).length;
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const stat = (k, n) => { S.stats[k] = (S.stats[k] || 0) + (n || 1); };
+
+  // ---------- Sound: short notes, no files ----------
+  let audio;
+  function sound(kind) {
+    if (!S.sound) return;
+    try {
+      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (audio.state === 'suspended') audio.resume();
+      const notes = { pop: [520], plant: [330, 390], pick: [620, 780], make: [440, 550], coin: [880, 1175], no: [200], level: [523, 659, 784, 1047], build: [392, 523, 659] }[kind] || [500];
+      notes.forEach((f, i) => {
+        const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.07;
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.09, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+        o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.18);
+      });
+    } catch (e) { /* no audio here */ }
+  }
+
+  // ---------- View ----------
+  const canvas = $('town'), ctx = canvas.getContext('2d');
+  const V = { w: 0, h: 0, dpr: 1, x: 0, y: 0, z: 1, tx: null, ty: null };
+  function resize() {
+    V.w = window.innerWidth; V.h = window.innerHeight; V.dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.round(V.w * V.dpr); canvas.height = Math.round(V.h * V.dpr);
+    clampView();
+  }
+  const minZoom = () => Math.max(0.34, Math.min(0.5, V.w / 1900));
+  function clampView() {
+    V.z = Math.max(minZoom(), Math.min(1.9, V.z));
+    V.x = Math.max(-560, Math.min(560, V.x)); V.y = Math.max(20, Math.min(690, V.y));
+  }
+  const toWorld = (sx, sy) => [(sx - V.w / 2) / V.z + V.x, (sy - V.h / 2) / V.z + V.y];
+  const toScreen = (wx, wy) => [(wx - V.x) * V.z + V.w / 2, (wy - V.y) * V.z + V.h / 2];
+  const toTile = (wx, wy) => [(wx / HW + wy / HH) / 2, (wy / HH - wx / HW) / 2];
+  function zoomAt(sx, sy, k) {
+    const a = toWorld(sx, sy); V.z *= k; clampView();
+    const b = toWorld(sx, sy); V.x += a[0] - b[0]; V.y += a[1] - b[1]; V.tx = null; clampView();
+  }
+  // Glide to a world point. With a panel open, move only as far as needed to keep the point in sight above it.
+  // room: how much to leave below the point, for a whole vegetable patch or a customer's feet.
+  function lookAt(wx, wy, panel, room) {
+    let tx = wx, ty = wy;
+    if (panel) {
+      const [sx, sy] = toScreen(wx, wy), floor = $('sheet').getBoundingClientRect().top - 40 - (room || 0) * V.z;
+      const keep = (v, a, b) => (a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v)));
+      tx = V.x + (sx - keep(sx, 90, V.w - 90)) / V.z; ty = V.y + (sy - keep(sy, 230, floor)) / V.z;
+    }
+    V.tx = tx; V.ty = ty;
+    if (still) { V.x = tx; V.y = ty; V.tx = null; clampView(); }
+  }
+  const centre = (o) => { const s = sizeOf(o.type); return P(o.x + s[0] / 2, o.y + s[1] / 2); };
+
+  // ---------- Little effects ----------
+  let pops = [], bits = [];
+  const squash = {}; // object id -> time of its last tap
+  function popText(x, y, text, icon) { pops.push({ x, y, text, icon, t: 0 }); }
+  function burst(x, y, colors, n) {
+    if (still) return;
+    for (let i = 0; i < n; i++) bits.push({ x, y, vx: (Math.random() - 0.5) * 220, vy: -90 - Math.random() * 170, t: 0, c: pick(colors), r: 3 + Math.random() * 4 });
+  }
+  function fly(icon, from, toEl, n) {
+    if (still || !toEl.animate) return;
+    const b = toEl.getBoundingClientRect(), tx = b.left + b.width / 2 - 17, ty = b.top + b.height / 2 - 17;
+    for (let i = 0; i < n; i++) {
+      const img = new Image(); img.src = Scene.uri(icon); img.className = 'fly'; img.alt = '';
+      document.body.appendChild(img);
+      const x = from[0] - 17 + (Math.random() - 0.5) * 40, y = from[1] - 17 + (Math.random() - 0.5) * 30;
+      img.animate([
+        { transform: 'translate(' + from[0] + 'px,' + from[1] + 'px) scale(.3)' }, { transform: 'translate(' + x + 'px,' + (y - 40) + 'px) scale(1.1)', offset: 0.35 },
+        { transform: 'translate(' + tx + 'px,' + ty + 'px) scale(.6)' }
+      ], { duration: 650 + i * 70, easing: 'ease-in', fill: 'both' }).onfinish = () => {
+        img.remove(); toEl.classList.remove('bump'); void toEl.offsetWidth; toEl.classList.add('bump');
+      };
+    }
+  }
+  let toastTimer;
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  // ---------- Rewards, levels and goals ----------
+  function earn(coins, xp, at) {
+    S.coins += coins; S.xp += xp;
+    if (coins && at) { popText(at[0], at[1], '+' + coins, 'coin'); fly('coin', toScreen(at[0], at[1]), $('coins'), Math.min(6, 2 + Math.floor(coins / 15))); }
+    while (S.level < LEVELS.length - 1 && S.xp >= LEVELS[S.level + 1]) { S.level++; levelUps.push(S.level); }
+    hud();
+  }
+  const levelUps = [];
+  function unlocksAt(level) {
+    const list = [];
+    Object.keys(CROPS).forEach((c) => { if (CROPS[c].level === level) list.push([GOODS[c], c]); });
+    RECIPES.forEach((r) => { if (r.at === 'shop' && r.level === level) list.push([GOODS[r.out], r.out]); });
+    SHOP_ITEMS.forEach((i) => { if (i.level === level) list.push([i.name, null, i.type]); });
+    if (level === 3) list.push(['Jang’s cart', 'jang']);
+    const r = REGIONS.find((k) => k.level === level && k.cost);
+    if (r) list.push(['New land for sale', 'star']);
+    return list;
+  }
+  function showLevelUp(level) {
+    const list = unlocksAt(level);
+    openModal(
+      '<div class="art">' + img('junho') + img('star') + img('eun') + '</div><h2 id="modal-title">Level ' + level + '!</h2>' +
+      (list.length ? '<p>New in town:</p><ul>' + list.map((u) => '<li>' + (u[2] ? thumb(u[2]) : img(u[1])) + u[0] + '</li>').join('') + '</ul>' : '<p>The whole town is talking about your bingsoo.</p>') +
+      '<button type="button" class="btn btn-go" data-do="modal-close">Hooray!</button>');
+    sound('level');
+    const c = toWorld(V.w / 2, V.h * 0.3); burst(c[0], c[1], ['#e84a8a', '#f6c445', '#fffdf8', '#dcc6f5', '#7cc0e4'], 60);
+  }
+  const goalCount = (g) => (g.level ? S.level : S.stats[g.stat] || 0);
+  const goalDone = (g) => g && goalCount(g) >= (g.level || g.n);
+  function claimGoal() {
+    const g = GOALS[S.goal];
+    if (!g) { toast('Every goal is done. The town is yours!'); return; }
+    if (goalDone(g)) {
+      const b = $('goal').getBoundingClientRect(), w = toWorld(b.left + 120, b.bottom + 24);
+      S.goal++; sound('coin'); earn(g.coins, 3, w); save(); hud(); return;
+    }
+    const at = goalPoint(g);
+    if (at && at !== 'build') lookAt(at[0], at[1]);
+    else if (at === 'build') openBuild();
+    else toast('Keep serving customers to level up!');
+  }
+  // Where the bouncing arrow goes for the current goal
+  function goalPoint(g) {
+    if (!g) return null;
+    if (g.at === 'build') return 'build';
+    if (g.at === 'land') { const r = REGIONS.find((k) => !S.land.includes(k.id)); return r ? P(r.x + 3.5, r.y + 3.5, 50) : null; }
+    if (g.at === 'cart') return S.cart && !S.cart.back ? P(CART[0], CART[1], 130) : null;
+    if (g.at === 'guest') { const k = S.guests.find((q) => q && ready(q)); return k ? [guestPos(k)[0], guestPos(k)[1] - 128] : null; }
+    if (g.at === 'plot') {
+      const want = g.stat.startsWith('pick') ? S.objs.find((o) => o.type === 'plot' && ripe(o)) : S.objs.find((o) => o.type === 'plot' && !o.crop);
+      if (!want) return null;
+      const p = centre(want); return [p[0], p[1] - 30];
+    }
+    const o = S.objs.find((k) => k.type === g.at);
+    if (!o) return null;
+    const p = centre(o); return [p[0], p[1] - BUILDINGS[o.type].tall - (doneJobs(o).length ? 50 : 6)];
+  }
+
+  // ---------- Farming ----------
+  const ripe = (o) => !!o.crop && now() >= o.t0 + CROPS[o.crop].secs * 1000;
+  let brush = null; // the seed being swiped across plots
+  function plant(o, crop) {
+    if (o.crop) return false;
+    o.crop = crop; o.t0 = now(); squash[o.id] = now(); stat('plant_' + crop); sound('plant'); after(); return true;
+  }
+  function harvest(o) {
+    if (!ripe(o)) return false;
+    const p = centre(o), crop = o.crop;
+    give(crop, HARVEST); stat('pick_' + crop, HARVEST); o.crop = null; squash[o.id] = now();
+    popText(p[0], p[1] - 24, '+' + HARVEST, crop); fly(crop, toScreen(p[0], p[1]), $('basket-btn'), 1);
+    sound('pick'); earn(0, 1); after(); return true;
+  }
+
+  // ---------- Kitchens ----------
+  const doneJobs = (o) => (o.jobs || []).filter((j) => j.end <= now());
+  function cook(o, out) {
+    const r = recipe(out);
+    if (o.jobs.length >= QUEUE) { toast('The queue is full'); sound('no'); return; }
+    if (!canPay(r.needs)) { sound('no'); return; }
+    pay(r.needs);
+    const last = o.jobs.length ? o.jobs[o.jobs.length - 1].end : 0;
+    const start = Math.max(now(), last);
+    o.jobs.push({ out, start, end: start + r.secs * 1000 });
+    squash[o.id] = now(); sound('make'); after();
+  }
+  function collect(o) {
+    const done = doneJobs(o);
+    if (!done.length) return false;
+    const p = centre(o), y = p[1] - BUILDINGS[o.type].tall;
+    const tally = {};
+    done.forEach((j) => { give(j.out, 1); stat('make_' + j.out); tally[j.out] = (tally[j.out] || 0) + 1; });
+    Object.keys(tally).forEach((g, i) => { popText(p[0], y - i * 26, '+' + tally[g], g); fly(g, toScreen(p[0], y), $('basket-btn'), Math.min(3, tally[g])); });
+    o.jobs = o.jobs.filter((j) => !done.includes(j));
+    squash[o.id] = now(); sound('pick'); earn(0, done.length); after(); return true;
+  }
+
+  // ---------- Customers ----------
+  const seats = () => Math.min(5, 3 + Math.floor(count('house') / 2));
+  const walkers = {}; // guest id -> where they are on the road right now
+  let leaving = [];
+  const seatX = (i) => 11 + i * 1.32;
+  const GUEST_Y = 16.7;
+  const CART = [18.2, 15.8];
+  const ready = (g) => !!g.want && canPay(g.want);
+  const guestPos = (g) => P(walkers[g.id] == null ? seatX(S.guests.indexOf(g)) : walkers[g.id], GUEST_Y);
+  function newGuest(i) {
+    const menu = RECIPES.filter((r) => r.at === 'shop' && r.level <= S.level && Object.keys(r.needs).every((n) => {
+      const m = recipe(n); return !m || S.objs.some((o) => o.type === m.at);
+    }));
+    const first = !S.stats.guests;
+    const busy = S.guests.filter((g) => g && g.want).map((g) => g.who);
+    const who = first ? FACES[0] : pick(FACES.filter((f) => !busy.includes(f.id) && !(f.id === 'jang' && S.level >= 3)));
+    const want = {}; let coins = 0, xp = 0;
+    const add = (r, n) => { want[r.out] = (want[r.out] || 0) + n; coins += r.coins * n; xp += r.xp * n; };
+    const r = pick(menu); add(r, S.level >= 2 && Math.random() < 0.3 ? 2 : 1);
+    if (S.level >= 4 && Math.random() < 0.3) { const q = pick(menu); if (q !== r) add(q, 1); }
+    stat('guests');
+    const g = { id: S.nextId++, who: who.id, line: first ? who.lines[0] : pick(who.lines), want, coins, xp };
+    walkers[g.id] = still ? seatX(i) : 23 + Math.random() * 3;
+    S.guests[i] = g;
+  }
+  const payFor = (g) => Math.round(g.coins * (1 + charm() / 100));
+  function serve(i) {
+    const g = S.guests[i];
+    if (!g || !g.want || !ready(g)) { sound('no'); return; }
+    pay(g.want);
+    const p = guestPos(g);
+    stat('serve'); Object.keys(g.want).forEach((b) => stat('serve_' + b, g.want[b]));
+    leaving.push({ who: g.who, x: walkers[g.id] == null ? seatX(i) : walkers[g.id], bowl: Object.keys(g.want)[0], happy: now() });
+    burst(p[0], p[1] - 60, ['#ff6b8f', '#f7bfd4', '#f6c445'], 14);
+    S.guests[i] = { wait: now() + 3500 };
+    sound('coin'); earn(payFor(g), g.xp, [p[0], p[1] - 90]); closeSheet(); after();
+  }
+  function sendAway(i) {
+    const g = S.guests[i];
+    leaving.push({ who: g.who, x: walkers[g.id] == null ? seatX(i) : walkers[g.id], happy: 0 });
+    S.guests[i] = { wait: now() + 8000 }; closeSheet(); after();
+  }
+  function runGuests() {
+    let changed = false;
+    for (let i = 0; i < seats(); i++) {
+      const g = S.guests[i];
+      if (!g) { S.guests[i] = { wait: now() + 400 + i * 2200 }; changed = true; }
+      else if (g.wait && now() >= g.wait) { newGuest(i); changed = true; }
+    }
+    // The cart starts at level 3, once Jang isn't standing in the queue any more
+    if (S.level >= 3 && !S.guests.some((g) => g && g.who === 'jang')) {
+      if (!S.cart || (S.cart.back && now() >= S.cart.back)) { newCart(); changed = true; }
+    }
+    if (changed) save();
+  }
+
+  // ---------- Jang's cart ----------
+  function newCart() {
+    const pool = Object.keys(CROPS).filter((c) => CROPS[c].level <= S.level).map((c) => ({ g: c, n: [4, 6], v: 3 }))
+      .concat(RECIPES.filter((r) => r.at !== 'shop' && r.level <= S.level && r.out !== 'ice' && count(r.at)).map((r) => ({ g: r.out, n: [2, 3], v: 9 })));
+    const crates = []; let coins = 15;
+    while (crates.length < 3 && pool.length) {
+      const k = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], n = pick(k.n);
+      crates.push({ g: k.g, n, full: false }); coins += n * k.v;
+    }
+    S.cart = { crates, coins, xp: Math.round(coins / 4), back: 0 };
+  }
+  function fillCrate(i) {
+    const k = S.cart.crates[i];
+    if (k.full || have(k.g) < k.n) { sound('no'); return; }
+    S.goods[k.g] -= k.n; k.full = true; sound('make');
+    if (S.cart.crates.every((q) => q.full)) {
+      S.cart.back = now() + CART_AWAY * 1000; cartLeft = now(); stat('cart');
+      sound('coin'); earn(S.cart.coins, S.cart.xp, P(CART[0], CART[1], 90)); closeSheet(); toast('Off you go, Jang! He’ll be back soon.');
+    }
+    after();
+  }
+  let cartLeft = 0;
+
+  // ---------- Building and land ----------
+  let ghost = null; // { type, x, y, moving: object being moved or null }
+  function landAt(x, y) { return REGIONS.find((r) => S.land.includes(r.id) && x >= r.x && x < r.x + 7 && y >= r.y && y < r.y + 7); }
+  function fits(type, x, y, skip) {
+    const [w, d] = sizeOf(type);
+    for (let i = x; i < x + w; i++) for (let j = y; j < y + d; j++) if (!landAt(i, j)) return false;
+    return !S.objs.some((o) => {
+      if (o === skip) return false;
+      const s = sizeOf(o.type);
+      return x < o.x + s[0] && o.x < x + w && y < o.y + s[1] && o.y < y + d;
+    });
+  }
+  function startPlacing(type, moving) {
+    closeSheet();
+    let spot = moving ? [moving.x, moving.y] : null;
+    if (!spot) {
+      const c = toWorld(V.w / 2, V.h * 0.45), t = toTile(c[0], c[1]);
+      let best = 1e9;
+      for (let x = 0; x < 21; x++) for (let y = 0; y < 14; y++) {
+        if (!fits(type, x, y)) continue;
+        // Nearest free spot, but not one tucked behind a taller building or right in front of a kitchen
+        const s = sizeOf(type), mid = P(x + s[0] / 2, y + s[1] / 2, 12), d = x + y + (s[0] + s[1]) / 2;
+        const tucked = S.objs.some((o) => o.type !== 'plot' && (depth(o) > d ? covers(o.type, o.x, o.y, mid) : o.jobs && covers(type, x, y, [centre(o)[0], centre(o)[1] - 20])));
+        const far = Math.hypot(x + s[0] / 2 - t[0], y + s[1] / 2 - t[1]) + (tucked ? 100 : 0);
+        if (far < best) { best = far; spot = [x, y]; }
+      }
+    }
+    if (!spot) { toast('No room! Buy more land or move something.'); sound('no'); return; }
+    ghost = { type, x: spot[0], y: spot[1], moving: moving || null };
+    const s = sizeOf(type), p = P(spot[0] + s[0] / 2, spot[1] + s[1] / 2);
+    lookAt(p[0], p[1]);
+    placingBar();
+  }
+  function placingBar() {
+    $('placing').hidden = !ghost; $('dock').hidden = !!ghost;
+    if (!ghost) return;
+    const ok = fits(ghost.type, ghost.x, ghost.y, ghost.moving);
+    $('placing-text').innerHTML = ok ? '<b>' + nameOf(ghost.type) + '</b>: drag it or tap where it should go.' : '<b>Something is in the way.</b> Try another spot.';
+    $('place-yes').disabled = !ok;
+    $('place-yes').innerHTML = ghost.moving ? 'Put it here' : 'Build ' + coin(priceOf(item(ghost.type)));
+  }
+  function place() {
+    if (!ghost || !fits(ghost.type, ghost.x, ghost.y, ghost.moving)) return;
+    const { type, x, y, moving } = ghost;
+    let o = moving;
+    if (moving) { moving.x = x; moving.y = y; }
+    else {
+      const i = item(type), cost = priceOf(i);
+      if (S.coins < cost) { toast('Not enough coins'); sound('no'); return; }
+      S.coins -= cost;
+      o = { id: S.nextId++, type, x, y, bought: true };
+      if (BUILDINGS[type]) o.jobs = [];
+      S.objs.push(o); stat('build_' + type); if (i.charm) stat('decorate');
+      earn(0, BUILDINGS[type] || type === 'house' ? 10 : 2);
+    }
+    const p = centre(o); squash[o.id] = now(); burst(p[0], p[1] - 10, ['#f1d9a6', '#fffdf8', '#b5e08c'], 16); sound('build');
+    ghost = null; after(); placingBar();
+    // Plots usually come in rows, so offer the next one straight away.
+    const i = item(type);
+    if (type === 'plot' && !moving && count('plot') < i.max && S.coins >= priceOf(i)) {
+      const next = [[x, y + 1], [x + 1, y], [x, y - 1], [x - 1, y]].find((q) => fits('plot', q[0], q[1]));
+      if (next) { ghost = { type, x: next[0], y: next[1], moving: null }; placingBar(); }
+    }
+  }
+  function sell(o) {
+    const back = Math.floor(item(o.type).cost / 2);
+    S.objs = S.objs.filter((k) => k !== o); const p = centre(o); earn(back, 0, [p[0], p[1] - 30]); sound('coin'); closeSheet(); after();
+  }
+  function buyLand(id) {
+    const r = REGIONS.find((k) => k.id === id);
+    if (S.coins < r.cost || S.level < r.level || S.land.includes(id)) { sound('no'); return; }
+    S.coins -= r.cost; S.land.push(id); stat('land'); earn(0, 20); sound('level'); closeSheet();
+    for (let i = 0; i < 6; i++) { const p = P(r.x + 1 + Math.random() * 5, r.y + 1 + Math.random() * 5); burst(p[0], p[1], ['#6aa556', '#b5e08c', '#fffdf8'], 10); }
+    toast('This land is yours!'); after();
+  }
+
+  // ---------- Panels ----------
+  let sheet = null, sheetSig = '';
+  const img = (id, alt) => '<img src="' + Scene.uri(id) + '" alt="' + (alt || '') + '">';
+  const coin = (n) => '<span class="cost">' + img('coin', 'coins') + n + '</span>';
+  const thumb = (type) => '<canvas data-thumb="' + type + '" width="132" height="132"></canvas>';
+  const time = (s) => (s < 60 ? s + ' sec' : Math.round(s / 60) + ' min');
+  function drawThumbs(root) {
+    root.querySelectorAll('[data-thumb]').forEach((cv) => {
+      const c = cv.getContext('2d'), type = cv.dataset.thumb, s = sizeOf(type), tall = TALL[type] || BUILDINGS[type].tall;
+      const h = (s[0] + s[1]) * HH + tall, w = (s[0] + s[1]) * HW, k = Math.min(128 / h, 128 / w);
+      c.lineJoin = c.lineCap = 'round';
+      c.translate(66, 66); c.scale(k, k); c.translate(0, -((s[0] + s[1]) * HH - tall) / 2);
+      if (type === 'plot') Scene.plot(c, null, 0, 0, 0); else Scene.building(c, type, s, 0, 0);
+    });
+  }
+  const needs = (n) => '<span class="needs">' + Object.keys(n).map((g) =>
+    '<span class="' + (have(g) < n[g] ? 'short' : '') + '">' + img(g, GOODS[g]) + have(g) + '/' + n[g] + '</span>').join('') + '</span>';
+
+  const PANELS = {
+    seeds() {
+      return '<h2 id="sheet-title">Plant a seed</h2><p>Pick one, then swipe across your empty plots.</p><div class="tiles">' +
+        Object.keys(CROPS).map((c) => {
+          const locked = CROPS[c].level > S.level;
+          return '<button type="button" class="tile' + (brush === c ? ' on' : '') + '" data-do="seed" data-id="' + c + '"' + (locked ? ' disabled' : '') + '>' + img(c) + GOODS[c] +
+            '<small>' + (locked ? 'Level ' + CROPS[c].level : time(CROPS[c].secs)) + '</small></button>';
+        }).join('') + '</div><div class="row"><button type="button" class="btn" data-do="move">Move this plot</button></div>';
+    },
+    growing(o) {
+      return '<div class="head">' + img(o.crop) + '<div><h2 id="sheet-title">' + GOODS[o.crop] + '</h2><p>Growing. Ready in <b data-left="' + (o.t0 + CROPS[o.crop].secs * 1000) + '"></b></p></div></div>';
+    },
+    kitchen(o) {
+      const b = BUILDINGS[o.type], list = RECIPES.filter((r) => r.at === o.type);
+      let h = '<h2 id="sheet-title">' + b.name + '</h2><p>' + b.text + '</p><div class="queue">';
+      for (let i = 0; i < QUEUE; i++) {
+        const j = o.jobs[i];
+        h += j ? '<div class="slot full' + (j.end <= now() ? ' ready' : '') + '">' + img(j.out, GOODS[j.out]) + (j.end > now() ? '<i data-from="' + j.start + '" data-to="' + j.end + '"></i>' : '') + '</div>' : '<div class="slot"></div>';
+      }
+      h += (doneJobs(o).length ? '<button type="button" class="btn btn-go" data-do="collect">Collect</button>' : '') + '</div>';
+      h += list.map((r) => {
+        const locked = r.level > S.level;
+        return '<div class="recipe">' + img(r.out) + '<div><b>' + GOODS[r.out] + '</b>' +
+          (locked ? '<span class="needs">Unlocks at level ' + r.level + '</span>' : Object.keys(r.needs).length ? needs(r.needs) : '<span class="needs">Free</span>') + '</div>' +
+          '<button type="button" class="btn btn-pink" data-do="cook" data-id="' + r.out + '"' + (locked || !canPay(r.needs) || o.jobs.length >= QUEUE ? ' disabled' : '') + '>' + b.verb + '</button></div>';
+      }).join('');
+      return h + (o.type === 'shop' ? '' : '<div class="row"><button type="button" class="btn" data-do="move">Move</button></div>');
+    },
+    guest(i) {
+      const g = S.guests[i], f = FACES.find((k) => k.id === g.who), c = charm();
+      return '<div class="head">' + img(g.who) + '<div><h2 id="sheet-title">' + f.name + '</h2><p>“' + g.line + '”</p></div></div>' +
+        Object.keys(g.want).map((b) => '<div class="recipe">' + img(b) + '<div><b>' + GOODS[b] + '</b><span class="needs"><span class="' + (have(b) < g.want[b] ? 'short' : '') + '">You have ' + have(b) + ' of ' + g.want[b] + '</span></span></div>' +
+          (have(b) < g.want[b] ? '<button type="button" class="btn" data-do="go-shop">Make it</button>' : '<span></span>') + '</div>').join('') +
+        '<div class="row"><button type="button" class="btn btn-go" data-do="serve"' + (ready(g) ? '' : ' disabled') + '>Serve for ' + coin(payFor(g)) + '</button><button type="button" class="btn" data-do="away">Not today</button></div>' +
+        (c ? '<p style="margin-top:12px">Your pretty town adds ' + c + '% to every order.</p>' : '');
+    },
+    cart() {
+      const k = S.cart;
+      return '<div class="head">' + img('jang') + '<div><h2 id="sheet-title">Jang’s cart</h2><p>' + (k.back ? 'Jang is out delivering.' : '“Hmph. Fill it up, then.”') + '</p></div></div>' +
+        (k.back ? '<p>Back in <b data-left="' + k.back + '"></b></p>' : k.crates.map((c, i) => '<div class="recipe">' + img(c.g) + '<div><b>' + GOODS[c.g] + '</b><span class="needs"><span class="' + (!c.full && have(c.g) < c.n ? 'short' : '') + '">' + (c.full ? 'Loaded' : have(c.g) + '/' + c.n) + '</span></span></div>' +
+          '<button type="button" class="btn btn-pink" data-do="crate" data-id="' + i + '"' + (c.full || have(c.g) < c.n ? ' disabled' : '') + '>' + (c.full ? 'Done' : 'Load') + '</button></div>').join('') +
+          '<div class="row" style="align-items:center">Pays ' + coin(k.coins) + '</div>');
+    },
+    basket() {
+      const list = Object.keys(GOODS).filter((g) => have(g) > 0);
+      return '<h2 id="sheet-title">Your basket</h2>' + (list.length ? '<p>Everything you’ve grown and made.</p><div class="tiles">' + list.map((g) => '<div class="tile">' + img(g) + GOODS[g] + '<small>' + have(g) + '</small></div>').join('') + '</div>'
+        : '<p>It’s empty. Pick some crops or cut some ice to fill it.</p>');
+    },
+    build() {
+      return '<h2 id="sheet-title">Build</h2><p>Decorations make customers pay more. Every two houses bring one more customer to the queue.</p><div class="tiles">' + SHOP_ITEMS.map((i) => {
+        const locked = i.level > S.level, full = i.max && count(i.type) >= i.max, cost = priceOf(i);
+        return '<button type="button" class="tile" data-do="buy" data-id="' + i.type + '"' + (locked || full || S.coins < cost ? ' disabled' : '') + '>' + thumb(i.type) + i.name +
+          '<small>' + (locked ? 'Level ' + i.level : full ? 'Built' : coin(cost)) + (i.charm && !locked ? ' +' + i.charm + '%' : '') + '</small></button>';
+      }).join('') + '</div>';
+    },
+    decor(o) {
+      const i = item(o.type);
+      return '<h2 id="sheet-title">' + i.name + '</h2><p>Adds ' + i.charm + '% to every order.</p><div class="row"><button type="button" class="btn btn-pink" data-do="move">Move</button>' +
+        (o.bought ? '<button type="button" class="btn" data-do="sell">Sell for ' + coin(Math.floor(i.cost / 2)) + '</button>' : '') + '</div>';
+    },
+    land(id) {
+      const r = REGIONS.find((k) => k.id === id), low = S.level < r.level;
+      return '<h2 id="sheet-title">Land for sale</h2><p>Room for more plots, houses and decorations.</p><div class="row"><button type="button" class="btn btn-go" data-do="land" data-id="' + id + '"' + (low || S.coins < r.cost ? ' disabled' : '') + '>' +
+        (low ? 'Unlocks at level ' + r.level : 'Buy for ' + coin(r.cost)) + '</button></div>';
+    },
+    menu() {
+      return '<h2 id="sheet-title">Rosy Bingsoo Town</h2><p>Your town saves by itself in this browser, and keeps growing while you’re away.</p><div class="row">' +
+        '<button type="button" class="btn btn-pink" data-do="sound">Sound: ' + (S.sound ? 'on' : 'off') + '</button><a class="btn" style="color:inherit;text-decoration:none" href="https://totallynormalchristians.com">Totally Normal Christians</a>' +
+        '<button type="button" class="btn" data-do="reset-ask">Start over</button></div>';
+    },
+    reset() {
+      return '<h2 id="sheet-title">Start over?</h2><p>This clears your whole town and can’t be undone.</p><div class="row"><button type="button" class="btn" data-do="close">Keep my town</button><button type="button" class="btn btn-pink" data-do="reset">Yes, start over</button></div>';
+    }
+  };
+  function openSheet(name, arg, world, room) {
+    sheet = { name, arg }; sheetSig = '';
+    $('sheet').hidden = true; void $('sheet').offsetWidth; $('sheet').hidden = false; $('dock').hidden = true;
+    renderSheet(); $('sheet').scrollTop = 0;
+    if (world) lookAt(world[0], world[1], true, room);
+    sound('pop');
+  }
+  function closeSheet() {
+    if (!sheet) return;
+    sheet = null; brush = null; $('sheet').hidden = true; $('sheet-body').innerHTML = ''; $('dock').hidden = !!ghost;
+  }
+  function renderSheet() {
+    if (!sheet) return;
+    const a = sheet.arg;
+    // Close panels whose subject has moved on
+    if (sheet.name === 'growing' && (!a.crop || ripe(a))) { closeSheet(); return; }
+    if (sheet.name === 'guest' && !(S.guests[a] && S.guests[a].want)) { closeSheet(); return; }
+    const html = PANELS[sheet.name](a);
+    if (html !== sheetSig) {
+      sheetSig = html;
+      const act = document.activeElement, key = act && $('sheet-body').contains(act) && act.dataset.do ? [act.dataset.do, act.dataset.id] : null;
+      $('sheet-body').innerHTML = html; drawThumbs($('sheet-body'));
+      if (key) { const b = [...$('sheet-body').querySelectorAll('[data-do]')].find((k) => k.dataset.do === key[0] && k.dataset.id === key[1]); if (b) b.focus({ preventScroll: true }); }
+    }
+    $('sheet-body').querySelectorAll('[data-to]').forEach((i) => { const f = +i.dataset.from, t = +i.dataset.to; i.style.width = Math.max(0, Math.min(100, (now() - f) / (t - f) * 100)) + '%'; });
+    $('sheet-body').querySelectorAll('[data-left]').forEach((b) => { b.textContent = time(Math.max(1, Math.ceil((+b.dataset.left - now()) / 1000))); });
+  }
+  const openBuild = () => openSheet('build');
+  function openModal(html) { $('modal-card').innerHTML = html; drawThumbs($('modal-card')); $('modal').hidden = false; const b = $('modal-card').querySelector('button'); if (b) b.focus({ preventScroll: true }); }
+  function closeModal() { $('modal').hidden = true; if (!S.welcomed) { S.welcomed = true; save(); } }
+
+  function hud() {
+    $('coin-no').textContent = S.coins; $('level-no').textContent = S.level;
+    const a = LEVELS[S.level], b = LEVELS[S.level + 1];
+    $('level-fill').style.width = (b ? Math.min(100, (S.xp - a) / (b - a) * 100) : 100) + '%';
+    $('level-text').textContent = 'Level ' + S.level + (b ? ', ' + (b - S.xp) + ' experience to the next level' : '');
+    const g = GOALS[S.goal], done = goalDone(g);
+    $('goal').classList.toggle('done', !!done);
+    $('goal-text').textContent = !g ? 'Every goal is done!' : done ? 'Yay! Tap for your reward' : g.text;
+    $('goal-count').innerHTML = !g ? '' : done ? '+' + g.coins + ' coins' : g.level ? '' : g.n > 1 ? Math.min(goalCount(g), g.n) + ' of ' + g.n : '';
+  }
+  function after() { save(); hud(); renderSheet(); }
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-do]');
+    if (!b || b.disabled) return;
+    const a = sheet && sheet.arg, id = b.dataset.id;
+    ({
+      close: closeSheet, 'modal-close': closeModal,
+      seed() { brush = id; if (!a.crop) plant(a, id); else toast('Swipe across your empty plots'); if (!S.objs.some((o) => o.type === 'plot' && !o.crop)) closeSheet(); else { sheet.arg = S.objs.find((o) => o.type === 'plot' && !o.crop); renderSheet(); } },
+      cook() { cook(a, id); }, collect() { collect(a); },
+      serve() { serve(a); }, away() { sendAway(a); },
+      'go-shop'() { const o = S.objs.find((k) => k.type === 'shop'); openSheet('kitchen', o, centre(o)); },
+      crate() { fillCrate(+id); },
+      buy() { startPlacing(id); }, move() { startPlacing(a.type, a); }, sell() { sell(a); }, land() { buyLand(id); },
+      sound() { S.sound = !S.sound; after(); sound('pop'); },
+      'reset-ask'() { openSheet('reset'); },
+      reset() { S = fresh(); pops = []; bits = []; leaving = []; closeSheet(); home(); after(); welcome(); }
+    }[b.dataset.do] || (() => {}))();
+  });
+  $('sheet-close').onclick = closeSheet;
+  $('basket-btn').onclick = () => openSheet('basket');
+  $('build-btn').onclick = openBuild;
+  $('menu-btn').onclick = () => openSheet('menu');
+  $('goal').onclick = claimGoal;
+  $('place-no').onclick = () => { ghost = null; placingBar(); };
+  $('place-yes').onclick = place;
+
+  // ---------- Touch, mouse and keys ----------
+  const fingers = new Map();
+  let drag = null, pinch = 0;
+  const plotAt = (w) => { const t = toTile(w[0], w[1]); const x = Math.floor(t[0]), y = Math.floor(t[1]); return S.objs.find((o) => o.type === 'plot' && o.x === x && o.y === y); };
+  // Is this world point on the picture of a building standing at (x, y)?
+  function covers(type, x, y, w) {
+    const s = sizeOf(type), p = P(x + s[0] / 2, y + s[1] / 2), half = (s[0] + s[1]) * HW / 2;
+    const tall = TALL[type] || BUILDINGS[type].tall, dx = Math.abs(w[0] - p[0]) / half;
+    return dx < 0.92 && w[1] < p[1] + (1 - dx) * half / 2 && w[1] > p[1] - tall * (1 - dx * 0.35);
+  }
+  function hit(w) {
+    for (let i = 0; i < S.guests.length; i++) {
+      const g = S.guests[i]; if (!g || !g.want) continue;
+      const p = guestPos(g); if (Math.abs(w[0] - p[0]) < 30 && w[1] < p[1] + 8 && w[1] > p[1] - 128) return { guest: i };
+    }
+    if (S.cart && !S.cart.back) { const p = P(CART[0], CART[1]); if (w[0] > p[0] - 105 && w[0] < p[0] + 65 && w[1] < p[1] + 10 && w[1] > p[1] - 100) return { cart: true }; }
+    // "Ready" bubbles float above everything, so they win over whatever is behind them
+    const full = S.objs.find((o) => { if (!o.jobs || !doneJobs(o).length) return false; const p = centre(o), y = p[1] - BUILDINGS[o.type].tall; return Math.abs(w[0] - p[0]) < 28 && w[1] < y + 6 && w[1] > y - 48; });
+    if (full) return { obj: full };
+    const body = S.objs.filter((o) => o.type !== 'plot').sort((a, b) => depth(b) - depth(a)).find((o) => covers(o.type, o.x, o.y, w));
+    if (body) return { obj: body };
+    const o = plotAt(w); if (o) return { obj: o };
+    const t = toTile(w[0], w[1]);
+    const r = REGIONS.find((k) => !S.land.includes(k.id) && t[0] >= k.x && t[0] < k.x + 7 && t[1] >= k.y && t[1] < k.y + 7);
+    return r ? { land: r } : {};
+  }
+  function tap(w) {
+    if (ghost) { moveGhost(w); return; }
+    const h = hit(w);
+    if (h.guest != null) { const p = guestPos(S.guests[h.guest]); openSheet('guest', h.guest, p); return; }
+    if (h.cart) { openSheet('cart', null, P(CART[0], CART[1])); return; }
+    if (h.land) { openSheet('land', h.land.id, P(h.land.x + 3.5, h.land.y + 3.5)); return; }
+    const o = h.obj;
+    if (!o) { closeSheet(); return; }
+    squash[o.id] = now();
+    if (o.type === 'plot') {
+      if (harvest(o)) return;
+      if (!o.crop) { if (brush && sheet) plant(o, brush); else openSheet('seeds', o, centre(o), 110); return; }
+      openSheet('growing', o, centre(o)); return;
+    }
+    if (o.jobs) { if (!collect(o) || (sheet && sheet.arg === o)) openSheet('kitchen', o, centre(o)); return; }
+    openSheet('decor', o, centre(o));
+  }
+  function moveGhost(w) {
+    const s = sizeOf(ghost.type), t = toTile(w[0], w[1]);
+    const x = Math.round(t[0] - s[0] / 2), y = Math.round(t[1] - s[1] / 2);
+    if (x !== ghost.x || y !== ghost.y) { ghost.x = Math.max(0, Math.min(21 - s[0], x)); ghost.y = Math.max(0, Math.min(14 - s[1], y)); placingBar(); }
+  }
+  function swipe(w) {
+    const o = plotAt(w); if (!o) return;
+    if (drag.mode === 'pick') harvest(o);
+    else if (drag.mode === 'plant' && brush && !o.crop) { plant(o, brush); if (!S.objs.some((k) => k.type === 'plot' && !k.crop)) closeSheet(); }
+  }
+  canvas.addEventListener('pointerdown', (e) => {
+    canvas.setPointerCapture(e.pointerId); V.tx = null;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size === 2) { const f = [...fingers.values()]; pinch = Math.hypot(f[0][0] - f[1][0], f[0][1] - f[1][1]); drag = null; return; }
+    if (fingers.size > 2) return;
+    const w = toWorld(e.clientX, e.clientY), h = ghost ? {} : hit(w), o = h.obj && h.obj.type === 'plot' ? h.obj : null;
+    let mode = 'pan';
+    if (ghost) { const s = sizeOf(ghost.type), t = toTile(w[0], w[1]); if (t[0] > ghost.x - 0.6 && t[0] < ghost.x + s[0] + 0.6 && t[1] > ghost.y - 0.6 && t[1] < ghost.y + s[1] + 0.6) mode = 'ghost'; }
+    else if (o && ripe(o)) mode = 'pick';
+    else if (o && !o.crop && brush) mode = 'plant';
+    drag = { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, mode, moved: false };
+    if (mode === 'pick' || mode === 'plant') { drag.moved = true; swipe(w); }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!fingers.has(e.pointerId)) return;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size === 2) {
+      const f = [...fingers.values()], d = Math.hypot(f[0][0] - f[1][0], f[0][1] - f[1][1]);
+      if (pinch) zoomAt((f[0][0] + f[1][0]) / 2, (f[0][1] + f[1][1]) / 2, d / pinch);
+      pinch = d; return;
+    }
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) > 8) drag.moved = true;
+    if (drag.moved) {
+      if (drag.mode === 'pan') { V.x -= (e.clientX - drag.x) / V.z; V.y -= (e.clientY - drag.y) / V.z; clampView(); }
+      else if (drag.mode === 'ghost') moveGhost(toWorld(e.clientX, e.clientY));
+      else { // fill in fast swipes
+        const n = Math.ceil(Math.hypot(e.clientX - drag.x, e.clientY - drag.y) / 10);
+        for (let i = 1; i <= n; i++) swipe(toWorld(drag.x + (e.clientX - drag.x) * i / n, drag.y + (e.clientY - drag.y) * i / n));
+      }
+    }
+    drag.x = e.clientX; drag.y = e.clientY;
+  });
+  const lift = (e) => {
+    if (!fingers.delete(e.pointerId)) return;
+    pinch = 0;
+    if (drag && !drag.moved && e.type === 'pointerup') tap(toWorld(e.clientX, e.clientY));
+    drag = null;
+  };
+  canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004)); }, { passive: false });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { if (!$('modal').hidden) closeModal(); else if (ghost) { ghost = null; placingBar(); } else closeSheet(); return; }
+    if (document.activeElement !== canvas && document.activeElement !== document.body) return;
+    const step = 50 / V.z, k = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+    if (k) { V.tx = null; V.x += k[0]; V.y += k[1]; clampView(); e.preventDefault(); }
+    else if (e.key === '+' || e.key === '=') zoomAt(V.w / 2, V.h / 2, 1.15);
+    else if (e.key === '-') zoomAt(V.w / 2, V.h / 2, 1 / 1.15);
+  });
+
+  // ---------- Drawing the town ----------
+  const depth = (o) => { const s = sizeOf(o.type); return o.x + o.y + (s[0] + s[1]) / 2; };
+  // Wild trees on land that isn't yours yet, and beyond the edges
+  const WILD = [];
+  for (let x = -9; x < 30; x++) for (let y = -9; y < 14; y++) {
+    const inside = x >= 0 && x < 21 && y >= 0;
+    // Keep clear of the signs and of the edge of the first garden
+    if (inside && ((Math.abs(x % 7 - 3) < 2 && Math.abs(y % 7 - 3) < 3) || (y > 6 && x > 12 && x < 16))) continue;
+    const kind = Scene.rnd(y, x);
+    if (Scene.rnd(x, y) < (inside ? 0.17 : 0.24)) WILD.push({ type: kind < 0.62 ? 'pine' : kind < 0.82 ? 'blossom' : 'persimmon', x, y, region: inside ? REGIONS.find((r) => x >= r.x && x < r.x + 7 && y >= r.y && y < r.y + 7).id : null });
+  }
+  function squashOf(id) {
+    const t = (now() - (squash[id] || 0)) / 380;
+    return t > 1 || still ? 0 : Math.sin(t * Math.PI * 3) * 0.09 * (1 - t);
+  }
+  function working(o) { return o.jobs && o.jobs.find((j) => j.start <= now() && j.end > now()); }
+  function drawObj(c, o, t) {
+    const p = centre(o), job = working(o);
+    if (o.type === 'plot') {
+      const f = o.crop ? (now() - o.t0) / (CROPS[o.crop].secs * 1000) : 0;
+      Scene.plot(c, o.crop || null, f >= 1 ? 3 : f > 0.55 ? 2 : f > 0.2 ? 1 : 0, o.x, o.y, squashOf(o.id) + (f >= 1 && !still ? Math.sin(t * 5 + o.id) * 0.02 : 0));
+      return;
+    }
+    const beat = job && !still ? Math.sin(t * 9) * 0.016 : 0, sq = squashOf(o.id) + beat;
+    if (o.type === 'shop') {
+      Scene.building(c, 'shop', [3, 3], o.x, o.y, sq);
+      const e = P(o.x + 1.45, o.y + 2.72, 59);
+      pic(c, 'eun', e[0], e[1] + (still ? 0 : Math.sin(t * (job ? 9 : 2.2)) * 1.6), 50);
+      Scene.building(c, 'shopFront', [3, 3], o.x, o.y, sq);
+      return;
+    }
+    Scene.building(c, o.type, sizeOf(o.type), o.x, o.y, sq);
+    if (o.type === 'shaver') { // the crank wheel
+      const x = p[0] + 40, y = p[1] - 62, a = job && !still ? t * 7 : 0.6;
+      Scene.oval(c, x, y, 12, 20, null, 6.5); Scene.oval(c, x, y, 12, 20, null, 3, '#f6c445');
+      for (let i = 0; i < 2; i++) { const q = a + i * Math.PI / 2; Scene.line(c, [[x - Math.cos(q) * 11, y - Math.sin(q) * 19], [x + Math.cos(q) * 11, y + Math.sin(q) * 19]], 3, INK); }
+      const hx = x + Math.cos(a) * 11, hy = y + Math.sin(a) * 19; Scene.line(c, [[hx, hy], [hx + 11, hy + 4]], 8, INK); Scene.line(c, [[hx, hy], [hx + 11, hy + 4]], 4, '#e84a8a');
+      if (job && !still) for (let i = 0; i < 5; i++) { const k = (t * 1.6 + i / 5) % 1; Scene.oval(c, p[0] + Math.sin(i * 9) * 16, p[1] - 34 + k * 22, 2.6, 2.6, '#fff', 1, '#9cc3ea'); }
+    }
+    if (o.type === 'pot' && !still) for (let i = 0; i < 3; i++) {
+      const k = (t * (job ? 0.6 : 0.25) + i / 3) % 1; c.globalAlpha = (1 - k) * (job ? 0.8 : 0.45);
+      Scene.oval(c, p[0] - 6 + Math.sin(k * 6 + i * 2) * 7, p[1] - 52 - k * 46, 5 + k * 9, 5 + k * 9, '#fff', 0); c.globalAlpha = 1;
+    }
+    if (o.type === 'mortar') { // the mallet
+      const k = job && !still ? Math.abs(Math.sin(t * 5)) : 0.75, x = p[0] - 2, y = p[1] - 42 - k * 26;
+      Scene.line(c, [[x, y], [x - 46, y - 12]], 9, INK); Scene.line(c, [[x, y], [x - 46, y - 12]], 4.5, '#d99a4e');
+      Scene.rrect(c, x - 11, y - 15, 22, 24, 5, '#b57a45', 2.5);
+    }
+  }
+  function ring(c, x, y, f) {
+    c.beginPath(); c.arc(x, y, 13, 0, 7); c.fillStyle = '#fffdf8'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+    c.beginPath(); c.moveTo(x, y); c.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); c.closePath(); c.fillStyle = '#e84a8a'; c.fill();
+  }
+
+  let last = 0, tick = 0;
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (ms - last) / 1000 || 0), t = ms / 1000; last = ms;
+    if (ms - tick > 200) {
+      tick = ms; runGuests(); renderSheet(); hud();
+      if (levelUps.length && $('modal').hidden) { closeSheet(); showLevelUp(levelUps.shift()); }
+    }
+    if (V.tx != null) {
+      const k = Math.min(1, dt * 9); V.x += (V.tx - V.x) * k; V.y += (V.ty - V.y) * k; clampView();
+      if (Math.abs(V.tx - V.x) + Math.abs(V.ty - V.y) < 1) V.tx = null;
+    }
+    const c = ctx, view = [...toWorld(0, 0), ...toWorld(V.w, V.h)];
+    c.setTransform(V.dpr * V.z, 0, 0, V.dpr * V.z, (V.w / 2 - V.x * V.z) * V.dpr, (V.h / 2 - V.y * V.z) * V.dpr);
+    c.lineJoin = c.lineCap = 'round';
+    Scene.ground(c, view, REGIONS, S.land, t, still);
+
+    const seen = (p, r, up) => p[0] > view[0] - r && p[0] < view[2] + r && p[1] > view[1] - r && p[1] < view[3] + (up || r);
+    if (ghost) S.land.forEach((id) => { // show the grid while placing
+      const r = REGIONS.find((k) => k.id === id);
+      for (let i = 0; i <= 7; i++) { Scene.line(c, [P(r.x + i, r.y), P(r.x + i, r.y + 7)], 1.2, 'rgba(21,17,15,.22)'); Scene.line(c, [P(r.x, r.y + i), P(r.x + 7, r.y + i)], 1.2, 'rgba(21,17,15,.22)'); }
+    });
+    // Flat things first, then everything tall from back to front
+    S.objs.filter((o) => o.type === 'plot' && !(ghost && ghost.moving === o)).sort((a, b) => depth(a) - depth(b)).forEach((o) => { if (seen(centre(o), 80)) drawObj(c, o, t); });
+    const tall = S.objs.filter((o) => o.type !== 'plot' && !(ghost && ghost.moving === o)).concat(WILD.filter((w) => !w.region || !S.land.includes(w.region)));
+    tall.sort((a, b) => depth(a) - depth(b)).forEach((o) => {
+      if (!seen(centre(o), 150, 220)) return;
+      if (o.id) drawObj(c, o, t); else Scene.building(c, o.type, [1, 1], o.x, o.y);
+    });
+
+    // Signs on land for sale
+    REGIONS.forEach((r) => {
+      if (S.land.includes(r.id)) return;
+      const p = P(r.x + 3.5, r.y + 3.5), low = S.level < r.level;
+      Scene.line(c, [[p[0], p[1]], [p[0], p[1] - 30]], 8); Scene.line(c, [[p[0], p[1]], [p[0], p[1] - 30]], 4, '#8f5a34');
+      Scene.rrect(c, p[0] - 50, p[1] - 66, 100, 38, 9, low ? '#e9e2d6' : '#fffdf8', 3.5);
+      if (low) label2(c, 'Level ' + r.level, p[0], p[1] - 46, 17);
+      else { pic(c, 'coin', p[0] - 24, p[1] - 47, 26); label2(c, r.cost, p[0] + 14, p[1] - 46, 19); }
+    });
+
+    drawRoad(c, t, dt);
+    if (ghost) {
+      const s = sizeOf(ghost.type), ok = fits(ghost.type, ghost.x, ghost.y, ghost.moving);
+      Scene.diamond(c, ghost.x, ghost.y, ghost.x + s[0], ghost.y + s[1], ok ? 'rgba(120,220,90,.75)' : 'rgba(232,60,90,.7)');
+      c.globalAlpha = 0.85; const o = Object.assign({ id: -1, jobs: null }, { type: ghost.type, x: ghost.x, y: ghost.y }); drawObj(c, o, t); c.globalAlpha = 1;
+    }
+    drawBubbles(c, t); drawEffects(c, dt);
+  }
+  function label2(c, text, x, y, size) { c.font = '700 ' + size + 'px Fredoka, Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText(text, x, y); }
+
+  function drawRoad(c, t, dt) {
+    leaving = leaving.filter((g) => g.x > -14);
+    leaving.forEach((g) => {
+      if (g.happy && now() - g.happy < 700) { const p = P(g.x, GUEST_Y); Scene.person(c, g.who, p[0], p[1] - (still ? 0 : Math.abs(Math.sin((now() - g.happy) / 110)) * 12), t, false); }
+      else { g.x -= dt * 1.9; const p = P(g.x, GUEST_Y + 0.7); Scene.person(c, g.who, p[0], p[1], t, true); }
+      const p = P(g.x, GUEST_Y + (now() - g.happy < 700 ? 0 : 0.7)); if (g.bowl) pic(c, g.bowl, p[0] - 17, p[1] - 20, 26);
+    });
+    S.guests.slice().reverse().forEach((g) => {
+      if (!g || !g.want) return;
+      const goal = seatX(S.guests.indexOf(g));
+      if (walkers[g.id] == null) walkers[g.id] = goal;
+      const far = walkers[g.id] - goal, go = Math.abs(far) > 0.03;
+      if (go) walkers[g.id] -= Math.sign(far) * Math.min(Math.abs(far), dt * 2.6);
+      const p = P(walkers[g.id], GUEST_Y); Scene.person(c, g.who, p[0], p[1], t, go);
+    });
+    if (S.level >= 3 && S.cart) {
+      const away = (now() - cartLeft) / 1000, left = S.cart.back ? (S.cart.back - now()) / 1000 : 0;
+      let x = CART[0];
+      if (S.cart.back) { if (cartLeft && away < 12) x = CART[0] + away * 2.4; else if (left < 5) x = CART[0] + left * 2.4; else return; }
+      const y = CART[1], p = P(x, y), roll = S.cart.back && !still ? Math.sin(t * 14) * 1.5 : 0;
+      Scene.person(c, 'jang', p[0] - 82, p[1] - 16, t, !!S.cart.back);
+      c.save(); c.translate(p[0], p[1] + roll); cartArt(c); c.restore();
+    }
+  }
+  function cartArt(c) { Scene.cart(c); S.cart.crates.forEach((k, i) => { if (k.full) pic(c, k.g, [2, 20, 40][i], [-66, -58, -62][i], 26); }); }
+
+  function drawBubbles(c, t) {
+    const hop = (i) => (still ? 0 : Math.sin(t * 3.4 + i) * 2.5);
+    S.objs.forEach((o) => {
+      if (!o.jobs || (ghost && ghost.moving === o)) return;
+      const p = centre(o), y = p[1] - BUILDINGS[o.type].tall, done = doneJobs(o), job = working(o);
+      if (done.length) {
+        const kinds = [...new Set(done.map((j) => j.out))], w = 18 + kinds.length * 32, top = bubble(c, p[0], y + 6 + hop(o.id), w, 40, '#dff6cd');
+        kinds.forEach((g, i) => pic(c, g, p[0] - (kinds.length - 1) * 16 + i * 32, top + 20, 32));
+        if (done.length > 1) label(c, done.length, p[0] + w / 2 - 2, top + 38, 15);
+      } else if (job) ring(c, p[0], y - 4, (now() - job.start) / (job.end - job.start));
+    });
+    S.guests.forEach((g, i) => {
+      if (!g || !g.want) return;
+      const p = guestPos(g), list = Object.keys(g.want), ok = ready(g), w = 12 + list.length * 36, y = p[1] - 72 * (g.who === 'jang' ? 1.18 : 1) + (ok ? hop(i) : 0);
+      const top = bubble(c, p[0], y, w, 42, ok ? '#dff6cd' : '#fffdf8');
+      list.forEach((b, k) => { const x = p[0] - (list.length - 1) * 18 + k * 36; pic(c, b, x, top + 21, 36); if (g.want[b] > 1) label(c, '×' + g.want[b], x + 13, top + 34, 14); });
+      if (ok) { Scene.oval(c, p[0] + w / 2, top + 2, 10, 10, '#4fae3f', 2.5); Scene.line(c, [[p[0] + w / 2 - 4, top + 2], [p[0] + w / 2 - 1, top + 6], [p[0] + w / 2 + 5, top - 2]], 3, '#fff'); }
+    });
+    if (S.cart && !S.cart.back && S.level >= 3) {
+      const p = P(CART[0], CART[1]), top = bubble(c, p[0] + 16, p[1] - 78, 116, 38);
+      S.cart.crates.forEach((k, i) => { const x = p[0] - 20 + i * 36; c.globalAlpha = k.full ? 0.35 : 1; pic(c, k.g, x, top + 19, 30); c.globalAlpha = 1; if (!k.full && have(k.g) >= k.n) Scene.oval(c, x + 11, top + 6, 5, 5, '#4fae3f', 2); });
+    }
+    // The arrow for Eun's goal
+    const g = GOALS[S.goal];
+    if (g && !goalDone(g) && !sheet && !ghost && $('modal').hidden) {
+      const at = goalPoint(g);
+      if (at && at !== 'build') {
+        const y = at[1] - 10 - (still ? 0 : Math.abs(Math.sin(t * 4)) * 12), x = at[0];
+        Scene.poly(c, [[x, y], [x - 17, y - 20], [x - 7, y - 20], [x - 7, y - 42], [x + 7, y - 42], [x + 7, y - 20], [x + 17, y - 20]], '#ffde59', 3.5);
+      }
+    }
+  }
+  function drawEffects(c, dt) {
+    bits = bits.filter((b) => (b.t += dt) < 0.9);
+    bits.forEach((b) => { b.vy += 520 * dt; b.x += b.vx * dt; b.y += b.vy * dt; c.globalAlpha = 1 - b.t / 0.9; Scene.oval(c, b.x, b.y, b.r, b.r, b.c, 1.5); });
+    c.globalAlpha = 1;
+    pops = pops.filter((p) => (p.t += dt) < 1.2);
+    pops.forEach((p) => { c.globalAlpha = Math.min(1, (1.2 - p.t) * 2.5); const y = p.y - p.t * 36; label(c, p.text, p.x - 12, y, 22); if (p.icon) pic(c, p.icon, p.x + 20, y, 28); });
+    c.globalAlpha = 1;
+  }
+
+  // ---------- Start ----------
+  function home() { const small = V.w < 700; V.z = small ? Math.max(0.7, V.w / 540) : Math.min(1.35, V.h / 600); V.x = -30; V.y = small ? 430 : 445; V.tx = null; clampView(); }
+  function welcome() {
+    openModal('<div class="art">' + img('junho') + img('bowl_redbean') + img('eun') + '</div><h2 id="modal-title">Rosy Bingsoo Town</h2>' +
+      '<p>Grow the toppings, shave the ice, serve the neighbours, and build a little town around the shop.</p><button type="button" class="btn btn-go" data-do="modal-close">Open the shop</button>');
+  }
+  document.querySelectorAll('[data-pic]').forEach((e) => { if (e.tagName === 'IMG') e.src = Scene.uri(e.dataset.pic); else e.style.backgroundImage = 'url("' + Scene.uri(e.dataset.pic).replace(/'/g, '%27') + '")'; });
+  window.addEventListener('resize', resize);
+  resize(); home(); hud();
+  if (!S.welcomed) welcome();
+  Scene.ready.then(() => { Scene.clearSprites(); requestAnimationFrame(frame); });
+  if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 14px Fredoka'), document.fonts.load('700 10px Gaegu')]).then(Scene.clearSprites, () => {});
+
+  // For automated tests only
+  window.__town = { get state() { return S; }, view: V, toScreen, centre, guestPos, P };
+})();
