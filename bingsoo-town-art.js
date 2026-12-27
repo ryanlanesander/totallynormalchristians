@@ -31,3 +31,37 @@ window.TOWN_ART = {
   basket: '<g stroke="#15110f" stroke-linejoin="round" stroke-linecap="round" stroke-width="6"><path d="M24,46 Q26,12 50,12 Q74,12 76,46" fill="none"/><path d="M10,44 H90 L80,88 H20Z" fill="#d99a4e"/><path d="M16,60 H84 M36,46 L40,86 M64,46 L60,86" fill="none" stroke="#8f5a34" stroke-width="5"/></g>',
   hammer: '<g stroke="#15110f" stroke-linejoin="round" stroke-linecap="round" stroke-width="6"><path d="M44,40 L58,40 L58,92 L44,92Z" fill="#d99a4e"/><path d="M18,14 H72 Q88,18 88,40 H18Z" fill="#9aa3ad"/></g>'
 };
+
+// ---------- Travelers looking for work ----------
+// Names and lines are placeholders. Portraits are put together from a few parts so that everyone looks different.
+window.TOWN_FOLK = (() => {
+  const S = 'stroke="#15110f" stroke-linejoin="round" stroke-linecap="round" stroke-width="3.5"';
+  const HAIR = {
+    topknot: (h) => `<circle cx="50" cy="20" r="10" fill="${h}"/><path d="M18,58 Q18,28 50,28 Q82,28 82,58 Q70,42 50,42 Q30,42 18,58Z" fill="${h}"/>`,
+    messy: (h) => `<path d="M16,62 Q10,40 24,36 L22,24 L36,29 L42,16 L52,27 L64,16 L68,29 L80,26 L77,38 Q90,44 84,62 Q76,44 62,48 L56,40 L46,48 L38,41 Q24,46 16,62Z" fill="${h}"/>`,
+    bun: (h) => `<circle cx="76" cy="34" r="11" fill="${h}"/><path d="M18,64 Q16,28 50,28 Q84,28 82,64 Q76,46 50,40 Q26,46 18,64Z" fill="${h}"/>`,
+    scarf: (h, k) => `<path d="M16,66 Q14,26 50,26 Q86,26 84,66 Q74,46 50,44 Q26,46 16,66Z" fill="${k}"/><path d="M30,38 Q50,30 70,38" fill="none" stroke="#fffdf8"/><path d="M80,62 l12,8 l-10,8 z" fill="${k}"/>`,
+    band: (h, k) => `<path d="M18,60 Q18,28 50,28 Q82,28 82,60 Q70,46 50,46 Q30,46 18,60Z" fill="${h}"/><path d="M17,54 Q50,34 83,54 L83,46 Q50,26 17,46Z" fill="${k}"/>`,
+    braid: (h) => `<path d="M74,62 q14,8 8,20 q6,10 -4,14 q-10,-4 -6,-14z" fill="${h}"/><path d="M18,62 Q16,28 50,28 Q84,28 82,62 Q70,42 48,44 Q28,44 18,62Z" fill="${h}"/>`
+  };
+  const FACE = {
+    none: '', beard: (h) => `<path d="M26,72 Q38,68 50,74 Q62,68 74,72 Q70,94 50,95 Q30,94 26,72Z" fill="${h}"/><path d="M42,79 Q50,86 58,79" fill="none"/>`,
+    stubble: () => '<g fill="#8a6a50" stroke="none"><circle cx="36" cy="82" r="1.4"/><circle cx="43" cy="86" r="1.4"/><circle cx="57" cy="86" r="1.4"/><circle cx="64" cy="82" r="1.4"/></g>'
+  };
+  const make = (p) => `<g ${S}><path d="M12,100 Q16,86 50,88 Q84,86 88,100Z" fill="${p.coat}"/><ellipse cx="50" cy="60" rx="32" ry="31" fill="${p.skin}"/>` +
+    HAIR[p.hair](p.dye, p.cloth) + '<path d="M35,57 q4,-6 8,0 M57,57 q4,-6 8,0" fill="none" stroke-width="2.5"/>' +
+    '<g fill="#15110f" stroke="none"><ellipse cx="39" cy="65" rx="3" ry="4.5"/><ellipse cx="61" cy="65" rx="3" ry="4.5"/></g><g fill="#ee9ba0" stroke="none"><circle cx="30" cy="73" r="4.5"/><circle cx="70" cy="73" r="4.5"/></g>' +
+    (p.face ? FACE[p.face](p.dye) : '') + (p.face === 'beard' ? '' : '<path d="M42,76 Q50,84 58,76" fill="none"/>') + '</g>';
+  const folk = [
+    { id: 'dolsoe', name: 'Dolsoe', skin: '#e9c49a', dye: '#2b211d', hair: 'messy', face: 'stubble', coat: '#8d9a6b', legs: '#c9b592', hello: 'I’ve walked a long way and slept under a lot of bridges. Got any work?', thanks: 'A job AND a room? There’s something in my eye.' },
+    { id: 'boksun', name: 'Boksun', skin: '#f3d0a8', dye: '#5b4038', hair: 'scarf', cloth: '#d9705a', coat: '#c98d5c', legs: '#8a6f5a', hello: 'I’m only passing through. Unless somebody needs a hard worker?', thanks: 'My own door! I’m going to open and close it all night.' },
+    { id: 'mandeok', name: 'Mandeok', skin: '#eec9a0', dye: '#b9b3a8', hair: 'topknot', face: 'beard', coat: '#7f93a8', legs: '#cfc4b6', hello: 'These old hands still work. Nobody’s asked them to in a while.', thanks: 'Bless you. I’ll be up before the rooster.' },
+    { id: 'suni', name: 'Suni', skin: '#f7dcba', dye: '#2b211d', hair: 'braid', coat: '#b58ac4', legs: '#e6d3a8', hello: 'I learn fast, I promise. Could you show me something?', thanks: 'I did it! I really did it! When do I start?' },
+    { id: 'chilbok', name: 'Chilbok', skin: '#d9a878', dye: '#3a2a22', hair: 'band', cloth: '#f6c445', coat: '#a86b4c', legs: '#6f7f8f', hello: 'Everything I own is in this bundle. It’s mostly socks.', thanks: 'A shelf! For my socks!' },
+    { id: 'okbun', name: 'Okbun', skin: '#f0cda6', dye: '#8d8478', hair: 'bun', coat: '#6f9c8c', legs: '#d8b9a0', hello: 'I lost my house, but I didn’t lose my elbow grease.', thanks: 'You won’t be sorry. Now, where’s the broom?' },
+    { id: 'gapdol', name: 'Gapdol', skin: '#e3b88a', dye: '#6b3f22', hair: 'topknot', face: 'stubble', coat: '#c2a24c', legs: '#7a6a5a', hello: 'Is that bingsoo? I mean, is that a job opening?', thanks: 'I won’t eat the bingsoo. I won’t eat ALL the bingsoo.' },
+    { id: 'kkeutsun', name: 'Kkeutsun', skin: '#f5d6b4', dye: '#4a3226', hair: 'scarf', cloth: '#5d86c9', coat: '#d98a9c', legs: '#efe4d2', hello: 'Most folks look right past me. Thanks for stopping.', thanks: 'You learned my name. That’s the best part.' }
+  ];
+  folk.forEach((p) => { window.TOWN_ART[p.id] = make(p); });
+  return folk;
+})();

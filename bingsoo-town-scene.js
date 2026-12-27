@@ -385,7 +385,9 @@
     junho: ['#3c66aa', '#dcebfa'], eun: ['#e84a8a', '#f7bfd4'], jang: ['#7a2a36', '#4a3a36'],
     auntie: ['#6aa56e', '#f3d9a4'], grandpa: ['#efe4d2', '#d8cbb4'], kid: ['#f6c445', '#e8663d']
   };
-  function person(c, who, x, y, t, walking) {
+  window.TOWN_FOLK.forEach((p) => { CLOTHES[p.id] = [p.coat, p.legs]; });
+  // extra: 'bundle' for a traveler on the road, 'apron' for someone who works in town
+  function person(c, who, x, y, t, walking, extra) {
     const step = walking ? Math.sin(t * 11) : 0;
     const bob = walking ? Math.abs(step) * 3 : Math.sin(t * 2.4 + x) * 0.8;
     const big = who === 'jang' ? 1.18 : who === 'kid' ? 0.86 : 1;
@@ -397,6 +399,8 @@
     c.beginPath(); c.moveTo(-10, -20); c.lineTo(-15, -4); c.quadraticCurveTo(0, 1, 15, -4); c.lineTo(10, -20); c.closePath(); paint(c, legs, 2.2);
     c.beginPath(); c.moveTo(-9, -30); c.quadraticCurveTo(-20, -22, -17, -13); c.lineTo(-11, -14); c.lineTo(-11, -12); c.lineTo(11, -12); c.lineTo(11, -14); c.lineTo(17, -13); c.quadraticCurveTo(20, -22, 9, -30); c.closePath(); paint(c, coat, 2.2);
     line(c, [[-4, -28], [1, -21], [5, -28]], 2, '#fffdf8');
+    if (extra === 'apron') { c.beginPath(); c.moveTo(-6, -23); c.lineTo(6, -23); c.lineTo(9, -6); c.quadraticCurveTo(0, -3, -9, -6); c.closePath(); paint(c, '#ff9dc0', 1.8); }
+    if (extra === 'bundle') { line(c, [[12, -12], [27, -42]], 5); line(c, [[12, -12], [27, -42]], 2.2, '#b57a45'); oval(c, 29, -44, 10, 9, '#e8663d', 2.2); line(c, [[25, -50], [31, -55]], 3); }
     // Portraits include shoulders, so only the head is stamped.
     if (pics[who]) c.drawImage(pics[who], 0, 0, 192, 178, -26, -76, 52, 48);
     c.restore();

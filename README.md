@@ -18,6 +18,7 @@ The website for [totallynormalchristians.com](https://totallynormalchristians.co
 A game on its own page, `/bingsoo-town`: grow crops, turn them into toppings, build bingsoo for customers, and spend the coins on land, buildings and decorations. It isn't linked from the home page yet. Its coins are separate from the site's coin wallet.
 
 - `bingsoo-town.js`: the game. The lists at the top are the whole balance: goods, growing times, recipes, prices, land, levels and Eun's goals.
+- `bingsoo-town-lessons.js`: the mini games for teaching travelers a job (`JOBS` at the top). From level 2, travelers looking for work stop by the river. Teach one a job, then hire them if there's a free room: the shop has one and each neighbour's house has two. Stars from the lesson set how fast a helper works (`TEAM` in `bingsoo-town.js`), and each finished job pays them 1 coin. Helpers only work while the page is open. Travelers are listed in `TOWN_FOLK` in `bingsoo-town-art.js`.
 - `bingsoo-town-scene.js`: everything drawn on the canvas (buildings, people, ground).
 - `bingsoo-town-art.js`: the small drawings. Portraits, toppings and bowls are copied from `index.html`, so change them in both places.
 - `bingsoo-town.html` and `bingsoo-town.css`: the page, buttons and panels.
