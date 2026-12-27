@@ -13,6 +13,21 @@ The website for [totallynormalchristians.com](https://totallynormalchristians.co
 - `tower.js`: Bingsoo Tower, a catch-and-stack game: slide the bowl to catch falling toppings, reach the order height, then catch the cream crown to serve. The pepper shaker costs a life (3 lives).
 - `hangeul.js`, `hangeul-deal.js` and `hangeul-deals-data.js`: Hangeul Solitaire, a drill for syllable blocks. Each game picks 4 starting blocks and up to 4 words for each (`FOCUS` and `PER_FOCUS`). The word list, with romanizations, meanings, emojis and memory tips, is `WORDS` in `hangeul-deal.js`; give any new starting block at least 4 words. Any block showing in any pile can be played: a starting block opens an empty area, and later blocks build a word there. Matching blocks are interchangeable, so an open area can become any word left that fits. A finished word frees its area. Only 5 words can be open at once (`AREAS`). When nothing can be played, the game offers an undo or a restart of the same deal. A switch shows or hides romanizations; blocks show how they sound alone, and words show how they're really pronounced. `tools/find-hangeul-deals.js` picks the deals: a bot making simple choices plays each one many times, and a deal is kept if the bot wins neither too rarely nor too often and a referee can replay one of its wins. After changing the words or any of those numbers, run `node tools/find-hangeul-deals.js 300` to rebuild the list.
 
+## Rosy Bingsoo Town
+
+A game on its own page, `/bingsoo-town`: grow crops, turn them into toppings, build bingsoo for customers, and spend the coins on land, buildings and decorations. It isn't linked from the home page yet. Its coins are separate from the site's coin wallet.
+
+- `bingsoo-town.js`: the game. The lists at the top are the whole balance: goods, growing times, recipes, prices, land, levels and Eun's goals.
+- `bingsoo-town-lessons.js`: the mini games for teaching travelers a job (`JOBS` at the top). From level 2, travelers looking for work stop by the river. Teach one a job, then hire them if there's a free room: the shop has one and each neighbour's house has two. Stars from the lesson set how fast a helper works (`TEAM` in `bingsoo-town.js`), and each finished job pays them 1 coin. Helpers only work while the page is open. Travelers are listed in `TOWN_FOLK` in `bingsoo-town-art.js`.
+- This is a community game rather than a business one. Helpers come in off the road with real struggles, and trust (`CARE` in `bingsoo-town.js`) grows slowly. They have low days, go missing and have to be found, or take coins and are let go until they come back changed. Kind words they say are kept on their page. Only deep trust brings new ideas, which quietly improve the shop. Every story, reply, kind word, idea and prayer line is in `bingsoo-town-hearts.js`.
+- A day lasts 7 minutes of open play (`DAY`) and ends with evening prayer; days aren't counted anywhere the player can see. Prayer pays no reward on purpose, and a player's own intention is never saved. Customers give up if they wait too long (`WAIT`).
+- The mullebanga (water mill, `WATERMILL` in `bingsoo-town.js`) replaces the millstone: feed the builders, raise the wheel together in a mini game, and it grinds 3 times faster from the river. Prioritizing a builder food (`S.first`) makes helpers produce it first and stops them serving or cooking with it; the player can still use it by hand. Crates on Jang's cart have the same button (`first` on the crate).
+- `bingsoo-town-scene.js`: everything drawn on the canvas (buildings, people, ground).
+- `bingsoo-town-art.js`: the small drawings. Portraits, toppings and bowls are copied from `index.html`, so change them in both places.
+- `bingsoo-town.html` and `bingsoo-town.css`: the page, buttons and panels.
+- The town is saved in the player's browser (`tnc.bingsooTown.v1`) with clock times, so crops and kitchens keep going while the page is closed.
+- When the game is opened as a Claude artifact, the town is also saved to the player's account (`Cloud` in `bingsoo-town.js`), because browser storage can be cleared there. The website version doesn't use this.
+
 ## Coins and issues
 
 - A solitaire win pays 100 coins (150 in Draw 3), plus 25 if finished in under 5 minutes.
