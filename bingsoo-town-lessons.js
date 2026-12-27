@@ -17,6 +17,8 @@
     shop: { name: 'Bingsoo maker', icon: 'bowl_redbean', does: 'Builds the bowls that customers want', kind: 'order', how: 'Watch the toppings, then add them in the same order.' },
     counter: { name: 'Server', icon: 'coin', does: 'Serves customers when a bowl is ready', kind: 'order', how: 'Remember what the customer asked for.' }
   };
+  // Not a job: everyone in town hauls the water wheel up together
+  const RAISE = { name: 'Raise the wheel!', kind: 'tap', verb: 'Heave!', how: 'Everyone’s on the ropes. Tap when the marker is in the green.', needs: 4, says: ['Heave!', 'It’s moving!', 'Nearly there!'], last: 'It’s up!' };
   const TOPPINGS = ['shaved', 'paste', 'tteok', 'strawberry', 'soypowder', 'sesame'];
   const BOWLS = ['bowl_redbean', 'bowl_strawberry', 'bowl_injeolmi', 'bowl_sesame'];
   const COPY = ['Like this?', 'Oh, I see!', 'Got it!', 'Ha, look at me go!'];
@@ -24,10 +26,10 @@
   const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   let L = null; // the lesson being taught
-  const need = (kind) => (kind === 'ripe' ? 6 : 3); // good moves needed to finish
+  const need = (kind) => L.info.needs || (kind === 'ripe' ? 6 : 3); // good moves needed to finish
 
   function start(opt) {
-    const job = JOBS[opt.job];
+    const job = opt.job === 'raise' ? RAISE : JOBS[opt.job];
     L = Object.assign({ kind: job.kind, info: job, good: 0, slips: 0, t: 0, hop: 0, say: '', sayT: 0, over: 0, last: performance.now() }, opt);
     opt.root.innerHTML =
       '<h2 id="modal-title" class="lesson-title">' + job.name + '</h2><p class="lesson-how">' + job.how + '</p>' +
@@ -67,13 +69,13 @@
   }
   function speak(s) { L.say = s; L.sayT = 1.5; }
   function good() {
-    L.good++; L.hop = 0.6; speak(COPY[Math.floor(Math.random() * COPY.length)]); L.sound('pick'); dots();
-    if (L.good >= need(L.kind)) { L.over = 1.1; speak('I can do this!'); }
+    L.good++; L.hop = 0.6; speak(L.info.says ? L.info.says[(L.good - 1) % 3] : COPY[Math.floor(Math.random() * COPY.length)]); L.sound('pick'); dots();
+    if (L.good >= need(L.kind)) { L.over = 1.1; speak(L.info.last || 'I can do this!'); }
   }
   function slip(s) { L.slips++; speak(s); L.sound('no'); }
 
   // ---------- Tap in time ----------
-  const zoneHalf = () => 0.13 - L.good * 0.015;
+  const zoneHalf = () => 0.13 - L.good * 0.012;
   function strike() {
     if (!L || L.over || L.hit > 0) return;
     L.hit = 0.35;
@@ -147,6 +149,7 @@
   }
   function draw(c) {
     c.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); c.lineJoin = c.lineCap = 'round';
+    if (L.job === 'raise') { drawRaise(c); return; }
     c.fillStyle = L.kind === 'ripe' ? '#b5e08c' : '#fbe3ea'; c.fillRect(0, 0, W, H);
     c.fillStyle = L.kind === 'ripe' ? '#a3d47a' : '#f1d9a6'; c.fillRect(0, 186, W, H - 186);
     ({ tap: drawTap, turn: drawTurn, order: drawOrder, ripe: drawRipe })[L.kind](c);
@@ -154,6 +157,30 @@
     const hop = still ? 0 : Math.abs(Math.sin(L.hop * 10)) * 14;
     c.save(); c.translate(48, 218 - hop); c.scale(1.35, 1.35); Scene.person(c, L.who, 0, 0, L.t, false); c.restore();
     if (L.sayT > 0) speech(c, L.say, 62, 102 - hop);
+  }
+  function drawBar(c) {
+    const l = 104, w = 216, top = 14, z = zoneHalf();
+    rrect(c, l, top, w, 22, 11, '#fffdf8', 3); rrect(c, l + (L.zone - z) * w, top + 2, z * 2 * w, 18, 7, '#7fcf5f', 0);
+    const m = l + 8 + L.mark * (w - 16); poly(c, [[m, top + 16], [m - 9, top + 34], [m + 9, top + 34]], '#e84a8a', 2.5); line(c, [[m, top], [m, top + 20]], 4);
+  }
+  function drawRaise(c) {
+    const pull = Math.max(0, L.hit || 0) / 0.35; L.up = (L.up || 0) + (L.good / 4 - (L.up || 0)) * 0.12;
+    c.fillStyle = '#d8f0fb'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#6cb6e0'; c.fillRect(170, 196, 170, 40); c.fillStyle = '#b5e08c'; c.fillRect(0, 186, 186, 50); line(c, [[0, 186], [186, 186], [186, 236]], 3);
+    // The posts, and the wheel coming up between them
+    const wy = 232 - L.up * 92, x = 262;
+    [x - 62, x + 62].forEach((q) => { line(c, [[q, 230], [q, 66]], 12); line(c, [[q, 230], [q, 66]], 7, '#94602f'); });
+    line(c, [[x - 72, 66], [x + 72, 66]], 13); line(c, [[x - 72, 66], [x + 72, 66]], 8, '#b57a45');
+    line(c, [[x, 66], [x, wy]], 4); Scene.wheel(c, x, wy, 42, L.up * 2.4 + pull * 0.1);
+    c.globalAlpha = 0.8; c.fillStyle = '#6cb6e0'; c.fillRect(188, 210, 152, 26); c.globalAlpha = 1; line(c, [[188, 210], [W, 210]], 2.5, '#d8f0fb');
+    line(c, [[x, 66], [150, 166], [10, 188]], 6); line(c, [[x, 66], [150, 166], [10, 188]], 2.8, '#e3c58c');
+    // The whole town pulls
+    const crew = L.crew, gap = 124 / Math.max(3, crew.length - 1);
+    crew.forEach((who, i) => {
+      const hop = still ? 0 : Math.abs(Math.sin(L.hop * 10 + i)) * 10, px = 24 + (crew.length - 1 - i) * gap - pull * 9;
+      c.save(); c.translate(px, 224 - hop + (i % 2) * 6); c.rotate(-pull * 0.2); c.scale(1.05, 1.05); Scene.person(c, who, 0, 0, L.t, false); c.restore();
+    });
+    drawBar(c); if (L.sayT > 0) speech(c, L.say, 84, 122);
   }
   function drawTap(c) {
     const x = 205, y = 160, k = Math.max(0, L.hit || 0) / 0.35, n = L.good;
@@ -168,9 +195,7 @@
       oval(c, x, y - 26, 54, 19, '#d99a4e', 3); oval(c, x, y - 25, 43, 13, '#6b3f22'); oval(c, x, y - 28 + k * 4, 34 + n * 2 + k * 5, 11 - k * 3, '#fffdf8', 2.5);
       const my = y - 92 + k * 58; line(c, [[x, my], [x + 92, my - 26]], 12); line(c, [[x, my], [x + 92, my - 26]], 6.5, '#d99a4e'); rrect(c, x - 18, my - 26, 36, 46, 8, '#b57a45', 3);
     }
-    const l = 104, w = 216, top = 14, z = zoneHalf();
-    rrect(c, l, top, w, 22, 11, '#fffdf8', 3); rrect(c, l + (L.zone - z) * w, top + 2, z * 2 * w, 18, 7, '#7fcf5f', 0);
-    const m = l + 8 + L.mark * (w - 16); poly(c, [[m, top + 16], [m - 9, top + 34], [m + 9, top + 34]], '#e84a8a', 2.5); line(c, [[m, top], [m, top + 20]], 4);
+    drawBar(c);
   }
   function drawTurn(c) {
     const [x, y] = HUB, a = L.angle, r = 62, hx = x + Math.cos(a) * r, hy = y + Math.sin(a) * r;

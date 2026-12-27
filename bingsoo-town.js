@@ -42,8 +42,15 @@
     { out: 'bowl_injeolmi', at: 'shop', level: 4, secs: 8, needs: { shaved: 1, tteok: 1, soypowder: 1 }, coins: 48, xp: 14 },
     { out: 'bowl_sesame', at: 'shop', level: 5, secs: 8, needs: { shaved: 1, tteok: 1, sesamepowder: 1 }, coins: 54, xp: 16 }
   ];
+  // The mullebanga takes the place of the millstone: same recipes, worked by the river.
+  // food: what the town eats while building it. faster: times quicker than the millstone.
+  const WATERMILL = { name: 'Mullebanga', size: [2, 2], tall: 104, verb: 'Grind', text: 'The river turns the wheel, and the wheel does the grinding.', x: 14, y: 20.4,
+    level: 4, cost: 150, food: { tteok: 4, bowl_redbean: 3 }, faster: 3, queue: 8 };
+  const look = (o) => (o.water ? WATERMILL : BUILDINGS[o.type]);
   const recipe = (out) => RECIPES.find((r) => r.out === out);
   const QUEUE = 4;
+  const queueOf = (o) => (o.water ? WATERMILL.queue : QUEUE);
+  const secsAt = (o, r) => (o.water ? r.secs / WATERMILL.faster : r.secs);
   // charm: each point adds 1% to what customers pay. max: how many you can own.
   const SHOP_ITEMS = [
     { type: 'plot', name: 'Garden plot', size: [1, 1], cost: 12, grow: 4, level: 1, max: 24 },
@@ -107,6 +114,7 @@
     { text: 'Serve an injeolmi bingsoo', stat: 'serve_bowl_injeolmi', n: 1, at: 'shop', coins: 50 },
     { text: 'Welcome a neighbour: build a house', stat: 'build_house', n: 1, at: 'build', coins: 50 },
     { text: 'Serve a black sesame bingsoo', stat: 'serve_bowl_sesame', n: 1, at: 'shop', coins: 60 },
+    { text: 'Build a mullebanga on the river', stat: 'mullebanga', n: 1, at: 'mill', coins: 80 },
     { text: 'Send Jang’s cart off 5 times', stat: 'cart', n: 5, at: 'cart', coins: 80 },
     { text: 'Serve 40 customers', stat: 'serve', n: 40, at: 'guest', coins: 120 },
     { text: 'Own every piece of land', stat: 'land', n: 5, at: 'land', coins: 300 }
@@ -125,7 +133,7 @@
         o('plot', 12, 11), o('plot', 13, 11), o('plot', 12, 12), o('plot', 13, 12), o('plot', 12, 13), o('plot', 13, 13),
         o('blossom', 13, 7), o('flowers', 10, 13), o('flowers', 9, 10)
       ],
-      nextId: 50, guests: [], cart: null, team: [], traveler: null, nextTraveler: 0, v: 2
+      nextId: 50, guests: [], cart: null, team: [], traveler: null, nextTraveler: 0, v: 3
     };
   }
   let S;
@@ -134,6 +142,10 @@
   if (!S.v) { // towns from before there were helpers: one goal was added in the middle of the list
     if (S.goal >= GOALS.findIndex((g) => g.stat === 'hire')) S.goal++;
     Object.assign(S, { team: [], traveler: null, nextTraveler: 0, v: 2 });
+  }
+  if (S.v < 3) { // before the mullebanga: its goal went in after the sesame one
+    if (S.goal >= GOALS.findIndex((g) => g.stat === 'mullebanga')) S.goal++;
+    S.v = 3;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } }
 
@@ -283,6 +295,7 @@
     if (g.at === 'build') return 'build';
     if (g.at === 'land') { const r = REGIONS.find((k) => !S.land.includes(k.id)); return r ? P(r.x + 3.5, r.y + 3.5, 50) : null; }
     if (g.at === 'traveler') return S.traveler ? P(STOP[0], STOP[1], 126) : null;
+    if (g.at === 'mill') return S.objs.some((o) => o.type === 'millstone') ? P(WATERMILL.x + 1, WATERMILL.y + 1, 80) : null;
     if (g.at === 'cart') return S.cart && !S.cart.back ? P(CART[0], CART[1], 130) : null;
     if (g.at === 'guest') { const k = S.guests.find((q) => q && ready(q)); return k ? [guestPos(k)[0], guestPos(k)[1] - 128] : null; }
     if (g.at === 'plot') {
@@ -292,7 +305,7 @@
     }
     const o = S.objs.find((k) => k.type === g.at);
     if (!o) return null;
-    const p = centre(o); return [p[0], p[1] - BUILDINGS[o.type].tall - (doneJobs(o).length ? 50 : 6)];
+    const p = centre(o); return [p[0], p[1] - look(o).tall - (doneJobs(o).length ? 50 : 6)];
   }
 
   // ---------- Farming ----------
@@ -314,18 +327,18 @@
   const doneJobs = (o) => (o.jobs || []).filter((j) => j.end <= now());
   function cook(o, out) {
     const r = recipe(out);
-    if (o.jobs.length >= QUEUE) { toast('The queue is full'); sound('no'); return; }
+    if (o.jobs.length >= queueOf(o)) { toast('The queue is full'); sound('no'); return; }
     if (!canPay(r.needs)) { sound('no'); return; }
     pay(r.needs);
     const last = o.jobs.length ? o.jobs[o.jobs.length - 1].end : 0;
     const start = Math.max(now(), last);
-    o.jobs.push({ out, start, end: start + r.secs * 1000 });
+    o.jobs.push({ out, start, end: start + secsAt(o, r) * 1000 });
     squash[o.id] = now(); sound('make'); after();
   }
   function collect(o) {
     const done = doneJobs(o);
     if (!done.length) return false;
-    const p = centre(o), y = p[1] - BUILDINGS[o.type].tall;
+    const p = centre(o), y = p[1] - look(o).tall;
     const tally = {};
     done.forEach((j) => { give(j.out, 1); stat('make_' + j.out); tally[j.out] = (tally[j.out] || 0) + 1; });
     Object.keys(tally).forEach((g, i) => { popText(p[0], y - i * 26, '+' + tally[g], g); fly(g, toScreen(p[0], y), $('basket-btn'), Math.min(3, tally[g])); });
@@ -495,14 +508,14 @@
     const o = S.objs.find((k) => k.type === w.job), done = doneJobs(o).length;
     if (done) { wage(done); collect(o); return true; }
     const next = RECIPES.filter((k) => k.at === w.job && k.level <= S.level && need[k.out] && canPay(k.needs)).sort((a, b) => need[b.out] - need[a.out])[0];
-    if (!next || o.jobs.length >= QUEUE) return false;
-    for (let i = Math.min(need[next.out], QUEUE - o.jobs.length); i > 0 && canPay(next.needs); i--) cook(o, next.out);
+    if (!next || o.jobs.length >= queueOf(o)) return false;
+    for (let i = Math.min(need[next.out], queueOf(o) - o.jobs.length); i > 0 && canPay(next.needs); i--) cook(o, next.out);
     return true;
   }
   const BESIDE = { icehouse: [2.15, 0.5], shaver: [0.35, 2.15], pot: [2.2, 1.6], mortar: [2.15, 1.5], millstone: [2.15, 1.5], counter: [3.4, 3.4] };
   function helperSpot(w) {
     if (w.job === 'garden') { const m = at[w.who] || {}, o = S.objs.find((k) => k.type === 'plot') || { x: 12, y: 11 }; return [(m.x == null ? o.x : m.x) + 0.98, (m.y == null ? o.y : m.y) + 0.3]; }
-    const o = S.objs.find((k) => k.type === (w.job === 'counter' ? 'shop' : w.job)), b = BESIDE[w.job];
+    const o = S.objs.find((k) => k.type === (w.job === 'counter' ? 'shop' : w.job)), b = o.water ? [2.15, -0.5] : BESIDE[w.job];
     return b ? [o.x + b[0], o.y + b[1]] : null; // the bingsoo maker stands in the shop window
   }
   function drawHelper(c, w, t, dt) {
@@ -513,6 +526,31 @@
     const p = P(m.px, m.py), hop = !still && now() < (m.busy || 0) ? Math.abs(Math.sin(t * 12)) * 6 : 0;
     Scene.person(c, w.who, p[0], p[1] - hop, t, go, 'apron');
     if (S.coins < WAGE) { bubble(c, p[0], p[1] - 74, 34, 28); pic(c, 'coin', p[0], p[1] - 97, 20); }
+  }
+
+  // ---------- The mullebanga ----------
+  const millstone = () => S.objs.find((o) => o.type === 'millstone');
+  const millPlot = () => { const o = millstone(); return o && !o.water && S.level >= WATERMILL.level; }; // the spot is marked on the river
+  const canRaise = () => S.coins >= WATERMILL.cost && canPay(WATERMILL.food);
+  function raiseMill() {
+    if (!millPlot() || !canRaise()) { sound('no'); return; }
+    closeSheet(); openModal('');
+    Lesson.start({ root: $('modal-card'), job: 'raise', who: 'jang', crew: ['jang', 'junho', 'eun'].concat(S.team.slice(0, 3).map((w) => w.who)), names: GOODS, sound, finish: millUp });
+    $('lesson').focus({ preventScroll: true });
+  }
+  // Coins and food are only spent once the wheel is up, so stopping halfway costs nothing.
+  function millUp() {
+    const o = millstone();
+    if (!millPlot() || !canRaise()) { closeModal(); return; }
+    S.coins -= WATERMILL.cost; pay(WATERMILL.food);
+    o.water = true; o.x = WATERMILL.x; o.y = WATERMILL.y;
+    // Whatever was already grinding speeds up too
+    let t = now(); o.jobs.forEach((j) => { if (j.end > now()) { j.start = t; t += secsAt(o, recipe(j.out)) * 1000; j.end = t; } });
+    S.team.forEach((w) => { if (w.job === 'millstone') delete at[w.who]; });
+    stat('mullebanga'); earn(0, 40);
+    const p = centre(o); lookAt(p[0], p[1] - 40); burst(p[0], p[1] - 40, ['#d8f0fb', '#fffdf8', '#f6c445', '#ff9dc0'], 50); sound('level');
+    openModal('<div class="art">' + img('junho') + img('eun') + img('jang') + '</div><h2 id="modal-title">The mullebanga turns!</h2><p>The whole town pulled together, and then the whole town ate. It grinds ' + WATERMILL.faster + ' times faster and holds ' + WATERMILL.queue + ' batches.</p><p>“Hmph,” says Jang, who pulled the hardest.</p><button type="button" class="btn btn-go" data-do="modal-close">Let it roll!</button>');
+    after();
   }
 
   // ---------- Jang's cart ----------
@@ -622,6 +660,8 @@
   const thumb = (type) => '<canvas data-thumb="' + type + '" width="132" height="132"></canvas>';
   const time = (s) => (s < 60 ? s + ' sec' : Math.round(s / 60) + ' min');
   function drawThumbs(root) {
+    const pic2 = root.querySelector('#mill-pic');
+    if (pic2) { const c = pic2.getContext('2d'); c.lineJoin = c.lineCap = 'round'; c.translate(92, 98); c.scale(0.76, 0.76); Scene.watermill(c, 0, 0, 0.3, 0, 0); }
     root.querySelectorAll('[data-thumb]').forEach((cv) => {
       const c = cv.getContext('2d'), type = cv.dataset.thumb, s = sizeOf(type), tall = TALL[type] || BUILDINGS[type].tall;
       const h = (s[0] + s[1]) * HH + tall, w = (s[0] + s[1]) * HW, k = Math.min(128 / h, 128 / w);
@@ -647,9 +687,9 @@
       return '<div class="head">' + img(o.crop) + '<div><h2 id="sheet-title">' + GOODS[o.crop] + '</h2><p>Growing. Ready in <b data-left="' + (o.t0 + CROPS[o.crop].secs * 1000) + '"></b></p></div></div>';
     },
     kitchen(o) {
-      const b = BUILDINGS[o.type], list = RECIPES.filter((r) => r.at === o.type);
+      const b = look(o), list = RECIPES.filter((r) => r.at === o.type);
       let h = '<h2 id="sheet-title">' + b.name + '</h2><p>' + b.text + '</p><div class="queue">';
-      for (let i = 0; i < QUEUE; i++) {
+      for (let i = 0; i < queueOf(o); i++) {
         const j = o.jobs[i];
         h += j ? '<div class="slot full' + (j.end <= now() ? ' ready' : '') + '">' + img(j.out, GOODS[j.out]) + (j.end > now() ? '<i data-from="' + j.start + '" data-to="' + j.end + '"></i>' : '') + '</div>' : '<div class="slot"></div>';
       }
@@ -658,9 +698,10 @@
         const locked = r.level > S.level;
         return '<div class="recipe">' + img(r.out) + '<div><b>' + GOODS[r.out] + '</b>' +
           (locked ? '<span class="needs">Unlocks at level ' + r.level + '</span>' : Object.keys(r.needs).length ? needs(r.needs) : '<span class="needs">Free</span>') + '</div>' +
-          '<button type="button" class="btn btn-pink" data-do="cook" data-id="' + r.out + '"' + (locked || !canPay(r.needs) || o.jobs.length >= QUEUE ? ' disabled' : '') + '>' + b.verb + '</button></div>';
+          '<button type="button" class="btn btn-pink" data-do="cook" data-id="' + r.out + '"' + (locked || !canPay(r.needs) || o.jobs.length >= queueOf(o) ? ' disabled' : '') + '>' + b.verb + '</button></div>';
       }).join('');
-      return h + (o.type === 'shop' ? '' : '<div class="row"><button type="button" class="btn" data-do="move">Move</button></div>');
+      if (o.type === 'millstone' && millPlot()) h += '<div class="recipe"><canvas id="mill-pic" width="180" height="180"></canvas><div><b>Too slow?</b>Let the river turn it.</div><button type="button" class="btn btn-go" data-do="mill">Plan it</button></div>';
+      return h + (o.type === 'shop' || o.water ? '' : '<div class="row"><button type="button" class="btn" data-do="move">Move</button></div>');
     },
     guest(i) {
       const g = S.guests[i], f = FACES.find((k) => k.id === g.who), c = charm();
@@ -713,6 +754,13 @@
         '<div class="recipe">' + img(w.who) + '<div><b>' + folk(w.who).name + '</b>' + JOBS[w.job].name + '<span class="needs">' + stars(w.stars) + '</span></div><button type="button" class="btn btn-pink" data-do="train" data-id="' + i + '">Teach</button></div>').join('') +
         (S.team.length >= rooms() ? '<p style="margin-top:12px">Build a neighbour’s house to make room for two more.</p>' : '');
     },
+    mill() {
+      const m = WATERMILL;
+      return '<div class="head">' + '<canvas id="mill-pic" width="180" height="180"></canvas>' + '<div><h2 id="sheet-title">Build a mullebanga</h2><p>A water mill, so the river does the hard part. It grinds ' + m.faster + ' times faster than the millstone.</p></div></div>' +
+        '<div class="recipe">' + img('basket') + '<div><b>Feed the builders</b>' + needs(m.food) + '</div><span></span></div>' +
+        '<div class="recipe">' + img('coin') + '<div><b>Wood and rope</b><span class="needs"><span class="' + (S.coins < m.cost ? 'short' : '') + '">' + S.coins + '/' + m.cost + '</span></span></div><span></span></div>' +
+        '<div class="row"><button type="button" class="btn btn-go" data-do="raise"' + (canRaise() ? '' : ' disabled') + '>Call the whole town</button></div>';
+    },
     train(w) {
       return '<div class="head">' + img(w.who) + '<div><h2 id="sheet-title">Teach ' + folk(w.who).name + '</h2><p>Practise for more stars, or show them a different job.</p></div></div>' + jobTiles(openJobs(w.job), w.job);
     },
@@ -741,6 +789,7 @@
     const a = sheet.arg;
     // Close panels whose subject has moved on
     if (sheet.name === 'growing' && (!a.crop || ripe(a))) { closeSheet(); return; }
+    if (sheet.name === 'mill' && !millPlot()) { closeSheet(); return; }
     if (sheet.name === 'traveler' && !S.traveler) { closeSheet(); return; }
     if (sheet.name === 'guest' && !(S.guests[a] && S.guests[a].want)) { closeSheet(); return; }
     const html = PANELS[sheet.name](a);
@@ -781,6 +830,7 @@
       serve() { serve(a); }, away() { sendAway(a); },
       'go-shop'() { const o = S.objs.find((k) => k.type === 'shop'); openSheet('kitchen', o, centre(o)); },
       teach() { teach(id, sheet.name === 'train' ? a : null); }, again() { teach(id, null); }, train() { openSheet('train', S.team[+id]); },
+      mill() { openSheet('mill', null, P(WATERMILL.x + 1, WATERMILL.y + 1)); }, raise: raiseMill,
       hire() { closeSheet(); hire(); }, bye() { closeSheet(); farewell(); }, 'lesson-stop': closeModal,
       crate() { fillCrate(+id); },
       buy() { startPlacing(id); }, move() { startPlacing(a.type, a); }, sell() { sell(a); }, land() { buyLand(id); },
@@ -803,9 +853,9 @@
   let drag = null, pinch = 0;
   const plotAt = (w) => { const t = toTile(w[0], w[1]); const x = Math.floor(t[0]), y = Math.floor(t[1]); return S.objs.find((o) => o.type === 'plot' && o.x === x && o.y === y); };
   // Is this world point on the picture of a building standing at (x, y)?
-  function covers(type, x, y, w) {
+  function covers(type, x, y, w, o) {
     const s = sizeOf(type), p = P(x + s[0] / 2, y + s[1] / 2), half = (s[0] + s[1]) * HW / 2;
-    const tall = TALL[type] || BUILDINGS[type].tall, dx = Math.abs(w[0] - p[0]) / half;
+    const tall = o && o.water ? WATERMILL.tall : TALL[type] || BUILDINGS[type].tall, dx = Math.abs(w[0] - p[0]) / half;
     return dx < 0.92 && w[1] < p[1] + (1 - dx) * half / 2 && w[1] > p[1] - tall * (1 - dx * 0.35);
   }
   function hit(w) {
@@ -818,11 +868,12 @@
     if (S.team.some((k) => k.job !== 'garden' && helperSpot(k) && near(P(...helperSpot(k)), 16, 66))) return { team: true };
     if (S.cart && !S.cart.back) { const p = P(CART[0], CART[1]); if (w[0] > p[0] - 105 && w[0] < p[0] + 65 && w[1] < p[1] + 10 && w[1] > p[1] - 100) return { cart: true }; }
     // "Ready" bubbles float above everything, so they win over whatever is behind them
-    const full = S.objs.find((o) => { if (!o.jobs || !doneJobs(o).length) return false; const p = centre(o), y = p[1] - BUILDINGS[o.type].tall; return Math.abs(w[0] - p[0]) < 28 && w[1] < y + 6 && w[1] > y - 48; });
+    const full = S.objs.find((o) => { if (!o.jobs || !doneJobs(o).length) return false; const p = centre(o), y = p[1] - look(o).tall; return Math.abs(w[0] - p[0]) < 28 && w[1] < y + 6 && w[1] > y - 48; });
     if (full) return { obj: full };
-    const body = S.objs.filter((o) => o.type !== 'plot').sort((a, b) => depth(b) - depth(a)).find((o) => covers(o.type, o.x, o.y, w));
+    const body = S.objs.filter((o) => o.type !== 'plot').sort((a, b) => depth(b) - depth(a)).find((o) => covers(o.type, o.x, o.y, w, o));
     if (body) return { obj: body };
     const o = plotAt(w); if (o) return { obj: o };
+    if (millPlot() && near(P(WATERMILL.x + 1, WATERMILL.y + 1), 70, 90)) return { mill: true };
     const t = toTile(w[0], w[1]);
     const r = REGIONS.find((k) => !S.land.includes(k.id) && t[0] >= k.x && t[0] < k.x + 7 && t[1] >= k.y && t[1] < k.y + 7);
     return r ? { land: r } : {};
@@ -832,6 +883,7 @@
     const h = hit(w);
     if (h.guest != null) { const p = guestPos(S.guests[h.guest]); openSheet('guest', h.guest, p); return; }
     if (h.traveler) { openSheet('traveler', null, P(STOP[0], STOP[1])); return; }
+    if (h.mill) { openSheet('mill', null, P(WATERMILL.x + 1, WATERMILL.y + 1)); return; }
     if (h.team) { openSheet('team'); return; }
     if (h.cart) { openSheet('cart', null, P(CART[0], CART[1])); return; }
     if (h.land) { openSheet('land', h.land.id, P(h.land.x + 3.5, h.land.y + 3.5)); return; }
@@ -962,7 +1014,7 @@
     c.beginPath(); c.moveTo(x, y); c.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); c.closePath(); c.fillStyle = '#e84a8a'; c.fill();
   }
 
-  let last = 0, tick = 0;
+  let last = 0, tick = 0, millTurn = 0;
   function frame(ms) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (ms - last) / 1000 || 0), t = ms / 1000; last = ms;
@@ -986,8 +1038,9 @@
     });
     // Flat things first, then everything tall from back to front
     S.objs.filter((o) => o.type === 'plot' && !(ghost && ghost.moving === o)).sort((a, b) => depth(a) - depth(b)).forEach((o) => { if (seen(centre(o), 80)) drawObj(c, o, t); });
-    const tall = S.objs.filter((o) => o.type !== 'plot' && !(ghost && ghost.moving === o)).concat(WILD.filter((w) => !w.region || !S.land.includes(w.region)));
-    S.team.forEach((w) => { const q = helperSpot(w), m = at[w.who] || {}; if (q) tall.push({ helper: w, d: (m.px == null ? q[0] + q[1] : m.px + m.py) }); });
+    const tall = S.objs.filter((o) => o.type !== 'plot' && !o.water && !(ghost && ghost.moving === o)).concat(WILD.filter((w) => !w.region || !S.land.includes(w.region)));
+    const mill = S.objs.find((o) => o.water);
+    S.team.forEach((w) => { if (mill && w.job === 'millstone') return; const q = helperSpot(w), m = at[w.who] || {}; if (q) tall.push({ helper: w, d: (m.px == null ? q[0] + q[1] : m.px + m.py) }); });
     const deep = (o) => (o.helper ? o.d : depth(o));
     tall.sort((a, b) => deep(a) - deep(b)).forEach((o) => {
       if (o.helper) { drawHelper(c, o.helper, t, dt); return; }
@@ -1006,6 +1059,16 @@
     });
 
     drawRoad(c, t, dt);
+    if (mill) { // out on the river, in front of the road
+      millTurn += still ? 0 : dt * (working(mill) ? 2.6 : 0.7);
+      Scene.watermill(c, mill.x, mill.y, -millTurn, still ? 0 : t, squashOf(mill.id));
+      const w = S.team.find((k) => k.job === 'millstone'); if (w) drawHelper(c, w, t, dt);
+    } else if (millPlot()) {
+      const m = WATERMILL, p = P(m.x + 1, m.y + 1);
+      [[0, 0], [2, 0], [0, 2], [2, 2]].forEach(([a, b]) => { const q = P(m.x + a, m.y + b); Scene.line(c, [q, [q[0], q[1] - 20]], 9); Scene.line(c, [q, [q[0], q[1] - 20]], 5, '#b57a45'); });
+      Scene.line(c, [[p[0], p[1] + 6], [p[0], p[1] - 26]], 8); Scene.line(c, [[p[0], p[1] + 6], [p[0], p[1] - 26]], 4, '#8f5a34');
+      Scene.rrect(c, p[0] - 40, p[1] - 74, 80, 50, 9, '#fffdf8', 3.5); Scene.wheel(c, p[0], p[1] - 49, 15, still ? 0.2 : t * 0.8);
+    }
     if (ghost) {
       const s = sizeOf(ghost.type), ok = fits(ghost.type, ghost.x, ghost.y, ghost.moving);
       Scene.diamond(c, ghost.x, ghost.y, ghost.x + s[0], ghost.y + s[1], ok ? 'rgba(120,220,90,.75)' : 'rgba(232,60,90,.7)');
@@ -1052,7 +1115,7 @@
     const hop = (i) => (still ? 0 : Math.sin(t * 3.4 + i) * 2.5);
     S.objs.forEach((o) => {
       if (!o.jobs || (ghost && ghost.moving === o)) return;
-      const p = centre(o), y = p[1] - BUILDINGS[o.type].tall, done = doneJobs(o), job = working(o);
+      const p = centre(o), y = p[1] - look(o).tall, done = doneJobs(o), job = working(o);
       if (done.length) {
         const kinds = [...new Set(done.map((j) => j.out))], w = 18 + kinds.length * 32, top = bubble(c, p[0], y + 6 + hop(o.id), w, 40, '#dff6cd');
         kinds.forEach((g, i) => pic(c, g, p[0] - (kinds.length - 1) * 16 + i * 32, top + 20, 32));

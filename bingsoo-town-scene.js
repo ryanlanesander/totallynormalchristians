@@ -238,6 +238,14 @@
       oval(c, x - 3, y - 40, 7, 3.6, '#4d463f', 2);
       line(c, [[x + 22, y - 37], [x + 22, y - 62]], 9); line(c, [[x + 22, y - 37], [x + 22, y - 62]], 4.5, '#d99a4e');
     },
+    watermill(c) { // the hut; its wheel turns, so waterwheel() draws that every frame
+      box(c, 0, 0, 2, 2, -8, 24, '#b9b2a8', '#a29a8f', '#d5cfc6');
+      [[0.3, 0], [0.9, 8], [1.5, 1]].forEach(([u, v]) => onSide(c, 2, 2, v - 6, () => line(c, [[u * 40, 0], [u * 40 + 14, 0]], 2, '#857d72')));
+      box(c, 0.12, 0.12, 1.88, 1.88, 16, 44, '#c98d5c', '#a9713f');
+      for (let i = 1; i < 6; i++) { line(c, [P(0.12 + i * 0.29, 1.88, 16), P(0.12 + i * 0.29, 1.88, 60)], 1.8, '#94602f'); line(c, [P(1.88, 0.12 + i * 0.29, 16), P(1.88, 0.12 + i * 0.29, 60)], 1.8, '#7c4e25'); }
+      onSide(c, 1.88, 1.88, 16, () => { rrect(c, 34, -36, 24, 36, 1, '#5a3520', 2.5); rrect(c, 9, -34, 16, 15, 1, '#ffe9a8', 2.5); line(c, [[17, -34], [17, -19]], 1.6, '#8f5a34'); });
+      hanok(c, 0.12, 0.12, 1.88, 1.88, 60, 46, 0.3, 0.55, ROOFS.straw);
+    },
     house(c) {
       box(c, 0.1, 0.1, 1.9, 1.9, 0, 6, '#cfc4b6', '#b5a999', '#e2d8ca');
       box(c, 0.25, 0.3, 1.75, 1.7, 6, 40, '#fff6e2', '#ead9b9');
@@ -380,6 +388,35 @@
     stamp(c, s, p[0], p[1], 30, 1 + (squash || 0), 1 - (squash || 0));
   }
 
+  // ---------- The mullebanga (water mill) ----------
+  // A wheel seen face on, centred at (x, y)
+  function wheel(c, x, y, r, a) {
+    for (let i = 0; i < 12; i++) { // paddles
+      const b = a + i * Math.PI / 6, u = Math.cos(b), v = Math.sin(b);
+      line(c, [[x + u * r * 0.8, y + v * r * 0.8], [x + u * r * 1.17, y + v * r * 1.17]], r * 0.2); line(c, [[x + u * r * 0.8, y + v * r * 0.8], [x + u * r * 1.15, y + v * r * 1.15]], r * 0.1, '#e2b06f');
+    }
+    oval(c, x, y, r * 0.93, r * 0.93, null, r * 0.24); oval(c, x, y, r * 0.93, r * 0.93, null, r * 0.13, '#b57a45');
+    for (let i = 0; i < 4; i++) {
+      const b = a + i * Math.PI / 4, u = Math.cos(b) * r * 0.86, v = Math.sin(b) * r * 0.86;
+      line(c, [[x - u, y - v], [x + u, y + v]], r * 0.17); line(c, [[x - u, y - v], [x + u, y + v]], r * 0.08, '#d99a4e');
+    }
+    oval(c, x, y, r * 0.2, r * 0.2, '#f6c445', 3);
+  }
+  function watermill(c, x, y, a, t, squash) {
+    // Stepping deck from the bank to the door
+    const deck = [P(x + 1.2, y - 1.5, 12), P(x + 2.5, y - 1.5, 12), P(x + 2.5, y + 1.5, 12), P(x + 1.2, y + 1.5, 12)];
+    [[2.4, -1.4], [2.4, 1.4]].forEach(([u, v]) => { line(c, [P(x + u, y + v, -6), P(x + u, y + v, 10)], 8); line(c, [P(x + u, y + v, -6), P(x + u, y + v, 10)], 4, '#94602f'); });
+    poly(c, deck, '#dba566'); for (let i = 1; i < 8; i++) line(c, [P(x + 1.2, y - 1.5 + i * 0.375, 12), P(x + 2.5, y - 1.5 + i * 0.375, 12)], 1.6, '#b57a45');
+    building(c, 'watermill', [2, 2], x, y, squash);
+    line(c, [P(x + 0.85, y + 1.9, 26), P(x + 0.85, y + 2.3, 26)], 11); line(c, [P(x + 0.85, y + 1.9, 26), P(x + 0.85, y + 2.3, 26)], 6, '#94602f');
+    onFront(c, x + 0.85, y + 2.3, 26, () => wheel(c, 0, 0, 42, a));
+    // The foot of the wheel is under water
+    const f = P(x + 0.85, y + 2.3, -14);
+    onFront(c, x + 0.85, y + 2.3, -9, () => { c.beginPath(); c.moveTo(-46, 0); for (let i = 0; i <= 8; i++) c.lineTo(-46 + i * 11.5, Math.sin(t * 4 + i * 1.7) * 2); c.lineTo(40, 26); c.lineTo(-40, 26); c.closePath(); c.fillStyle = '#6cb6e0'; c.fill(); });
+    for (let i = 0; i < 6; i++) { const k = (t * 0.7 + i / 6) % 1; c.globalAlpha = 1 - k; oval(c, f[0] - 34 + i * 13 - k * 16, f[1] - 14 + i * 6.5 - k * 9, 5 + k * 6, 2.5 + k * 2.5, '#fff', 0); }
+    c.globalAlpha = 1;
+  }
+
   // ---------- People ----------
   const CLOTHES = {
     junho: ['#3c66aa', '#dcebfa'], eun: ['#e84a8a', '#f7bfd4'], jang: ['#7a2a36', '#4a3a36'],
@@ -457,7 +494,7 @@
   }
 
   window.TOWN_SCENE = {
-    INK, HW, HH, P, ready, uri, pic, poly, oval, line, rrect, paint, building, plot, person, cart: DRAW.cart, ground, bubble, label, diamond, rnd,
+    INK, HW, HH, P, ready, uri, pic, poly, oval, line, rrect, paint, building, plot, wheel, watermill, person, cart: DRAW.cart, ground, bubble, label, diamond, rnd,
     clearSprites: () => { cache = {}; }
   };
 })();

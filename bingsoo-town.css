@@ -53,6 +53,7 @@ button { color: inherit; font-size: 1rem; cursor: pointer; -webkit-tap-highlight
 .sheet p { margin: 4px 0 12px; color: var(--muted); }
 .head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
 .head img { width: 60px; height: 60px; flex: none; }
+#mill-pic { width: 90px; height: 90px; flex: none; }
 .head p { margin: 2px 0 0; }
 .btn { min-height: 44px; padding: 6px 16px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 600; background: var(--paper); border: 3px solid var(--ink); border-radius: 999px; box-shadow: 2px 2px 0 var(--ink); }
 .btn img { width: 24px; height: 24px; }
@@ -82,8 +83,8 @@ button.tile:not(:disabled):active { transform: scale(0.96); }
 .needs span { display: inline-flex; align-items: center; gap: 3px; }
 .needs img { width: 24px; height: 24px; }
 .needs .short { color: #b81f52; }
-.queue { display: flex; gap: 8px; margin: 10px 0 14px; }
-.slot { position: relative; width: 62px; height: 62px; display: grid; place-items: center; border: 3px dashed #b3a99f; border-radius: 14px; overflow: hidden; }
+.queue { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+.slot { position: relative; flex: none; width: 62px; height: 62px; display: grid; place-items: center; border: 3px dashed #b3a99f; border-radius: 14px; overflow: hidden; }
 .slot.full { border: 3px solid var(--ink); background: var(--blue-light); }
 .slot.ready { background: #dff6cd; }
 .slot img { width: 42px; height: 42px; }
