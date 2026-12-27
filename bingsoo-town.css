@@ -79,6 +79,7 @@ button.tile:not(:disabled):active { transform: scale(0.96); }
 .recipe + .recipe { margin-top: 10px; }
 .recipe > img { width: 56px; height: 56px; }
 .recipe b { display: block; line-height: 1.2; }
+.pair { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .needs { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 3px; font-weight: 700; font-size: 0.9375rem; }
 .needs span { display: inline-flex; align-items: center; gap: 3px; }
 .needs img { width: 24px; height: 24px; }

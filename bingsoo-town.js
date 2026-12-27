@@ -539,8 +539,9 @@
   }
 
   // What the town is short of: orders first, then the cart, then a small stock of everything
-  // What is needed and not on its way. Food the player prioritized for the mullebanga comes first: `urgent` is what
-  // it still takes, `saved` is the food itself, and `parts` is what's in the basket for making more of it.
+  // What is needed and not on its way. What the player prioritized (for the mullebanga or
+  // Jang's cart) comes first: `urgent` is what
+  // it still takes, `saved` is the goods themselves, and `parts` is what's in the basket for making more of it.
   function shortages() {
     const left = Object.assign({}, S.goods), need = {}, urgent = {}, saved = {}, parts = {};
     let rush = false;
@@ -553,19 +554,21 @@
       if (rush) urgent[g] = (urgent[g] || 0) + n;
       const m = recipe(g); if (m) Object.keys(m.needs).forEach((k) => want(k, m.needs[k] * n));
     };
-    const first = Object.keys(WATERMILL.food).filter(prioritized);
-    // Set all the food aside before counting parts, as one food may be an ingredient of another
-    const lacking = first.map((g) => { const use = Math.min(left[g] || 0, WATERMILL.food[g]); left[g] = (left[g] || 0) - use; saved[g] = use; return WATERMILL.food[g] - use; });
-    rush = true; first.forEach((g, i) => want(g, lacking[i])); rush = false;
+    const first = {}, add = (g, n) => { first[g] = (first[g] || 0) + n; };
+    Object.keys(WATERMILL.food).filter(prioritized).forEach((g) => add(g, WATERMILL.food[g]));
+    if (S.cart && !S.cart.back) S.cart.crates.forEach((k) => { if (k.first && !k.full) add(k.g, k.n); });
+    // Set all of it aside before counting parts, as one thing may be an ingredient of another
+    Object.keys(first).forEach((g) => { const use = Math.min(left[g] || 0, first[g]); left[g] = (left[g] || 0) - use; saved[g] = use; first[g] -= use; });
+    rush = true; Object.keys(first).forEach((g) => want(g, first[g])); rush = false;
     S.guests.forEach((g) => { if (g && g.want) Object.keys(g.want).forEach((b) => want(b, g.want[b])); });
-    if (S.cart && !S.cart.back) S.cart.crates.forEach((k) => { if (!k.full) want(k.g, k.n); });
+    if (S.cart && !S.cart.back) S.cart.crates.forEach((k) => { if (!k.full && !k.first) want(k.g, k.n); });
     RECIPES.forEach((m) => { if (m.level <= S.level && hasStation(m.at) && Object.keys(m.needs).every((k) => !recipe(k) || hasStation(recipe(k).at))) want(m.out, m.at === 'shop' ? 1 : 2); });
     Object.keys(CROPS).forEach((k) => { if (CROPS[k].level <= S.level) want(k, 4); });
     return { need, urgent, saved, parts };
   }
   const prioritized = (g) => !!(S.first && S.first[g]) && !!millPlot();
-  // Can a helper use these without touching what is set aside? Making the food itself may use the parts.
-  const spare = (list, needs, forFood) => Object.keys(needs).every((g) => have(g) - (list.saved[g] || 0) - (forFood ? 0 : list.parts[g] || 0) >= needs[g]);
+  // Can a helper use these without touching what is set aside? Making the prioritized things may use the parts.
+  const spare = (list, needs, forFirst) => Object.keys(needs).every((g) => have(g) - (list.saved[g] || 0) - (forFirst ? 0 : list.parts[g] || 0) >= needs[g]);
   const at = {}; // helper -> when they can act next, and where the gardener is
   function runTeam() {
     if (!S.team.length) return;
@@ -844,6 +847,7 @@
     '<span class="' + (have(g) < n[g] ? 'short' : '') + '">' + img(g, GOODS[g]) + have(g) + '/' + n[g] + '</span>').join('') + '</span>';
 
   const jobTiles = (list, on) => '<div class="tiles jobs">' + list.map((j) => '<button type="button" class="tile' + (j === on ? ' on' : '') + '" data-do="teach" data-id="' + j + '">' + img(JOBS[j].icon) + JOBS[j].name + '<small>' + JOBS[j].does + '</small></button>').join('') + '</div>';
+  const firstButton = (act, id, name, on) => (S.team.length ? '<button type="button" class="btn' + (on ? ' btn-go' : '') + '" data-do="' + act + '" data-id="' + id + '" aria-pressed="' + on + '" aria-label="Prioritize ' + name + '">' + (on ? 'Prioritized' : 'Prioritize') + '</button>' : '');
   const PANELS = {
     seeds() {
       return '<h2 id="sheet-title">Plant a seed</h2><p>Pick one, then swipe across your empty plots.</p><div class="tiles">' +
@@ -884,8 +888,9 @@
     cart() {
       const k = S.cart;
       return '<div class="head">' + img('jang') + '<div><h2 id="sheet-title">Jang’s cart</h2><p>' + (k.back ? 'Jang is out delivering.' : '“Hmph. Fill it up, then.”') + '</p></div></div>' +
+        (k.back || !S.team.length ? '' : '<p>Prioritize something and your helpers make it first and save it for Jang.</p>') +
         (k.back ? '<p>Back in <b data-left="' + k.back + '"></b></p>' : k.crates.map((c, i) => '<div class="recipe">' + img(c.g) + '<div><b>' + GOODS[c.g] + '</b><span class="needs"><span class="' + (!c.full && have(c.g) < c.n ? 'short' : '') + '">' + (c.full ? 'Loaded' : have(c.g) + '/' + c.n) + '</span></span></div>' +
-          '<button type="button" class="btn btn-pink" data-do="crate" data-id="' + i + '"' + (c.full || have(c.g) < c.n ? ' disabled' : '') + '>' + (c.full ? 'Done' : 'Load') + '</button></div>').join('') +
+          '<div class="pair">' + (c.full ? '' : firstButton('crate-first', i, GOODS[c.g], !!c.first)) + '<button type="button" class="btn btn-pink" data-do="crate" data-id="' + i + '"' + (c.full || have(c.g) < c.n ? ' disabled' : '') + '>' + (c.full ? 'Done' : 'Load') + '</button></div></div>').join('') +
           '<div class="row" style="align-items:center">Pays ' + coin(k.coins) + '</div>');
     },
     basket() {
@@ -929,7 +934,7 @@
       return '<div class="head">' + '<canvas id="mill-pic" width="180" height="180"></canvas>' + '<div><h2 id="sheet-title">Build a mullebanga</h2><p>A water mill, so the river does the hard part. It grinds ' + m.faster + ' times faster than the millstone.</p></div></div>' +
         '<h3>Feed the builders</h3>' + (S.team.length ? '<p class="hint">Prioritize a food and your helpers make it first and save it for the builders.</p>' : '') +
         Object.keys(m.food).map((g) => '<div class="recipe">' + img(g) + '<div><b>' + GOODS[g] + '</b>' + needs({ [g]: m.food[g] }) + '</div>' +
-          (S.team.length ? '<button type="button" class="btn' + (prioritized(g) ? ' btn-go' : '') + '" data-do="first" data-id="' + g + '" aria-pressed="' + prioritized(g) + '" aria-label="Prioritize ' + GOODS[g] + '">' + (prioritized(g) ? 'Prioritized' : 'Prioritize') + '</button>' : '<span></span>') + '</div>').join('') +
+          (firstButton('first', g, GOODS[g], prioritized(g)) || '<span></span>') + '</div>').join('') +
         '<div class="recipe">' + img('coin') + '<div><b>Wood and rope</b><span class="needs"><span class="' + (S.coins < m.cost ? 'short' : '') + '">' + S.coins + '/' + m.cost + '</span></span></div><span></span></div>' +
         '<div class="row"><button type="button" class="btn btn-go" data-do="raise"' + (canRaise() ? '' : ' disabled') + '>Call the whole town</button></div>';
     },
@@ -1027,6 +1032,7 @@
       visit() { visit(mate(id)); }, talk() { talk(mate(id)); }, chat() { chat(mate(id)); },
       reply() { const [who, i] = id.split(':'); reply(mate(who), +i); }, gift() { const [who, g] = id.split(':'); gift(mate(who), g); },
       mill() { openSheet('mill', null, P(WATERMILL.x + 1, WATERMILL.y + 1)); }, raise: raiseMill,
+      'crate-first'() { const k = S.cart.crates[+id]; k.first = !k.first; sound('pop'); after(); },
       first() { S.first = Object.assign({}, S.first, { [id]: !prioritized(id) }); sound('pop'); after(); },
       hire() { closeSheet(); hire(); }, bye() { closeSheet(); farewell(); }, 'lesson-stop': closeModal,
       crate() { fillCrate(+id); },
