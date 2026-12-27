@@ -180,3 +180,120 @@ window.TOWN_HEARTS = {
       ['Which customer? I’ll throw them out!', 'Oh no, please don’t! They were lovely about the ice.']] }
   }
 };
+
+// What they say back to you over time, how each of them struggles, and what they come up with once they truly trust you.
+//   kind: nice things they say to you, one at a time; each is kept on their page
+//   pray: how they're remembered at evening prayer once they've opened up
+//   hard: what a really bad day looks like, if they have them
+//     missing: they don't turn up, and have to be found (`home`: they're indoors; otherwise in the bushes) and talked to.
+//       Replies work like the talks above: the first one holds a boundary and shows compassion at the same time.
+//     steals: coins go missing. The replies are, in order: let them go with the door open, throw them out, look away.
+//       `signs` is the word that reaches you while they're gone, and `back` is what they say when they return.
+//   idea: their idea for the shop, and what it changes (patience, tips, guests, peace or cart)
+(() => {
+  const more = {
+    dolsoe: {
+      kind: ['You’re the first person who ever asked how day two was going.', 'When I’m on the bridge, I think about supper here. Then I come home.', 'My brother wrote back. I read it out loud to the ferry rope. You did that, you know.', 'I used to count the days since I drank. Now I mostly count who’s at the table.'],
+      pray: 'For Dolsoe, and everyone who’s trying to stop drinking',
+      hard: { missing: true, places: ['bush', 'home'], gone: 'Dolsoe hasn’t come to work.', hint: 'Somebody heard snoring. It could be the bushes by the road, or he may still be indoors.', found: [
+        { say: 'Mmf. ... Oh no. Oh, no. What time is it? I only had the one. I had the one, and then I had the rest.', replies: [
+          ['I’m glad I found you. You can’t work like this, so sleep it off, and then we’ll talk about the drinking.', 'You’re not shouting. ... All right. Sleep, then talk. The talk scares me more than the shouting would.'],
+          ['Get up! You’re late and you smell awful!', 'I know. I know. Just ... leave me here a bit, would you?'],
+          ['Don’t worry about it, it happens. Come and start work.', 'With these hands? I’d drop the whole basket. You don’t have to pretend, boss.']] },
+        { say: 'Don’t look at me. I told everybody I’d stopped. I told the kid at the shop I’d stopped.', replies: [
+          ['I’m not going to pretend it’s fine, and I’m not leaving you out here. Who can we ask to walk with you?', 'There’s an old fellow by the chapel who quit years ago. I never had the nerve. ... Would you come too?'],
+          ['Then you shouldn’t have promised.', 'No. I shouldn’t promise anybody anything.'],
+          ['We’ll just tell them you were sick.', 'Then it’d be your lie as well as mine. I don’t want you to have one.']] }] },
+      idea: { effect: 'peace', name: 'The long supper table', say: 'You know how evenings nearly finish me off? I bet I’m not the only one. Let’s put a long table out back, and whoever dreads the evening just comes. No questions.' }
+    },
+    boksun: {
+      kind: ['I didn’t check the lock last night. Not once. I only noticed this morning.', 'You knock, and then you wait. Nobody else ever waited.', 'I laughed so loud today that I scared the sparrows. They came back, though.', 'If I’d had a big sister or brother, I’d have wanted one who sits quietly, like you.'],
+      pray: 'For Boksun, and everyone who was hurt by the people who should have kept them safe',
+      hard: { missing: true, places: ['home'], gone: 'Boksun hasn’t come out today.', hint: 'Her door is shut. Knock gently.', found: [
+        { say: '(through the door) A man laughed outside just like my father does. I know it wasn’t him. I can’t make my hand open the door.', replies: [
+          ['You don’t have to open it. I’ll sit out here as long as you like.', '... Is that you sliding down the wall? You’ll ruin your coat. ... Stay a little.'],
+          ['Come out, there’s nobody here.', 'I know there isn’t. That’s what I’m telling my hand.'],
+          ['I’m coming in.', 'No! Please. Please don’t.']] },
+        { say: '(through the door) You’ll be needing the ice. I’m sorry. I’m sorry. I’ll make up for it, I’ll work all night.', replies: [
+          ['You don’t owe me for a bad day. The ice can wait. You can’t work all night, either.', 'It can just ... wait? Huh. Nobody’s cross? I’ll be out in a bit. A small bit.'],
+          ['Good, we’re really behind.', 'I’m sorry. I’ll hurry. I’ll be quick this time.'],
+          ['You have to learn to get over this.', 'I’m trying to. It doesn’t go when it’s told.']] }] },
+      idea: { effect: 'guests', name: 'Lanterns along the road', say: 'I used to be scared of walking after dark. What if we hung lanterns all down the road? People who are out late would know there’s a safe door at the end.' }
+    },
+    mandeok: {
+      kind: ['My wife would have liked you. She didn’t like just anybody.', 'You read slowly for me and never once sighed. I noticed.', 'I told the rooster he can sleep in. I’ve got people to get up for now.', 'I thought I’d come here to finish up. Turns out I’d come here to start.'],
+      pray: 'For Mandeok, his wife, and everyone crushed by debt',
+      hard: { steals: true, took: 'The coin box is light, and Mandeok can’t look at anybody.',
+        caught: { say: 'It was me. The moneylender’s boy said they’d take my tools today. I had your box in my hands before I thought. I’m seventy years old, and I’m a thief.', replies: [
+          ['Thank you for the truth. You can’t stay on after stealing. But make it right, and this door will be open.', 'That’s fair. It’s more than fair. I’ll make it right. You’ll see me again, on my own two feet.'],
+          ['Get out! And don’t you ever come back!', 'No. ... No, I wouldn’t want me either.'],
+          ['Let’s say no more about it.', 'You’re kind. But I’ll be lying awake with it. And his boy will be back next week, too.']] },
+        signs: ['Mandeok was seen mending the widow’s roof, and he wouldn’t take a coin for it.', 'Mandeok went to the magistrate about the moneylender, and told the whole truth about the box too.', 'Mandeok has been selling thatch at the market, and putting half of it in a jar with your shop’s name on.'],
+        back: 'Here’s what I took. Count it, please, I’d like you to. I told the magistrate, and I’ve told my wife too, at the grave. I’m not asking for the coin box. I’m asking if I can sweep.' },
+      idea: { effect: 'patience', name: 'A thatched awning', say: 'Thirty years of roofs, and I’ve been watching our customers stand in the sun like laundry! Give me a week’s straw, and they’ll wait in the shade and thank you for it.' }
+    },
+    suni: {
+      kind: ['I said “aigo” in front of everybody and nobody even looked up. It was the best day.', 'You always save me the seat. I’ve stopped checking if you will.', 'I unpacked the last shirt. The bundle’s a pillow now.', 'Somebody asked where I’m from, and I said “here.” I didn’t even think about it.'],
+      pray: 'For Suni, and everyone who’s still looking for where they belong',
+      hard: { missing: true, places: ['bush'], gone: 'Suni’s bundle is gone, and so is Suni.', hint: 'She can’t have got far. Look along the road and the river.', found: [
+        { say: 'Oh! You weren’t meant to see me. I just thought ... if I leave now, then it’s me who did it, and not all of you.', replies: [
+          ['I came because we’d miss you. If you want to go, I won’t stop you, but say goodbye to us properly first.', '... I don’t know how to say goodbye properly. I’ve never been anywhere that needed one. Can I just come back?'],
+          ['Well, make up your mind. We have work to do.', 'See? That’s what it sounds like, right before.'],
+          ['You can’t just leave! You owe us!', 'Then I’ll pay you back. I always pay before I go.']] },
+        { say: 'They were all singing a song that I don’t know. That’s all it was. It’s so stupid. I was at the bridge before I noticed.', replies: [
+          ['It isn’t stupid. Next time, tell me before the bridge. And I’d love it if you taught us one of yours.', 'One of MINE? There’s one with a goat in it. It’s got eleven verses, one for every village. ... All right. Before the bridge. Promise.'],
+          ['It’s only a song. Learn it.', 'I did learn it. It was the last village’s song.'],
+          ['You’re being too sensitive.', 'I know. That’s sort of why I pack.']] }] },
+      idea: { effect: 'guests', name: 'A picture menu', say: 'In half my villages I couldn’t read the signs, so I just didn’t go in. Let’s paint pictures of every bowl! Then anybody can point, and nobody has to feel silly.' }
+    },
+    chilbok: {
+      kind: ['I walked past the magistrate’s gate today. WALKED. I was whistling, too.', 'You said “the whole time,” and then you stayed the whole time.', 'I gave a fellow on the road one of my socks. I’ve got plenty of people now, I can spare a sock.', 'My sisters came to see where I live. I got to say “this is my family,” and point both ways.'],
+      pray: 'For Chilbok, and everyone living in fear of the law',
+      hard: { missing: true, places: ['bush'], gone: 'Chilbok ran off when he heard boots on the road.', hint: 'He’s hiding somewhere. Look for a bush that’s shaking.', found: [
+        { say: 'Shh! Get down! ... Are they gone? They asked the fish seller something, and they looked over here. They LOOKED.', replies: [
+          ['They’re gone, and I’m here. I won’t hide you from them, but I’ll never let you face them alone.', 'That’s ... not what people usually offer. Usually it’s one or the other. Give me a minute to get the leaves off.'],
+          ['There’s nothing to be scared of, silly.', 'You’ve never had them kick your bundle into a ditch, then.'],
+          ['Stay hidden, I’ll lie to them for you.', 'And then it’s two of us in the bush. No. No, I don’t want that for you.']] },
+        { say: 'I left the work right in the middle, didn’t I? My legs just went. You must be sick of me and my legs.', replies: [
+          ['I’m not sick of you. I do need you to call out when you run, so I know to come and find you.', 'Call out what? “I’m running”? ... Ha! All right. I can do that. I’ll yell “SOCKS!”'],
+          ['Yes, honestly. It can’t happen again.', 'It will, though. I’d be lying if I told you it won’t.'],
+          ['Forget the work, take the week off.', 'A week with nothing to do but listen for boots? Please, no.']] }] },
+      idea: { effect: 'tips', name: 'A bowl on the wall', say: 'When I was hungry, I’d have given anything for one bowl nobody asked me about. So: customers can pay for an extra one, we hang up a token, and anyone who’s hungry takes a token. No questions!' }
+    },
+    okbun: {
+      kind: ['You’ve never once come to see me with your hand out. I counted. I count everything.', 'I said no to three people this week, and yes to you. Look at that. I got to choose.', 'You washed my bowl along with yours. Do you know how long it’s been?', 'I ran an inn for twenty years, and never felt as at home in it as I do on your back step.'],
+      pray: 'For Okbun, and everyone whose friends have used them',
+      idea: { effect: 'tips', name: 'The regulars’ book', say: 'At my inn I kept a book. Not of money! Of people. Who likes extra beans, whose knee is bad. Folks are generous where they’re known. Give me a pencil and I’ll start tonight.' }
+    },
+    gapdol: {
+      kind: ['You didn’t laugh at my joke. You asked if I was all right. Rude, honestly. Thank you.', 'I had coins in my pocket all day long, and I forgot about them. ME!', 'I named a bowl after you. It’s the one that doesn’t wobble.', 'You let me go, and you still said good morning when you saw me on the road. I’d never seen both before.'],
+      pray: 'For Gapdol, and everyone who can’t stop gambling',
+      hard: { steals: true, took: 'Coins are missing, and Gapdol is telling jokes much too loudly.',
+        caught: { say: 'So a fellow walks into a shop, and takes the coins out of the box, and ... there’s no end to that one. It was me. I was going to win it back by noon. I really thought so.', replies: [
+          ['Thank you for telling me. I can’t keep you on after this. But I’m not done with you. Get help, make it right, and come back.', '“Not done with you.” Huh. ... People are usually pretty done with me. All right. I’m going. I’ll be back with something better than a joke.'],
+          ['You thief! I never want to see you again!', 'Yeah. There it is. That’s the one I know.'],
+          ['It’s only a few coins. Forget it.', 'See, now I know that you’ll let me. I wish you hadn’t told me that.']] },
+        signs: ['Gapdol walked right past the dice house, and sat down on the chapel steps until it closed.', 'Gapdol is chopping wood for the old priest, and he’s asked him to hold on to the pay.', 'Gapdol told the dice fellows he’s finished. He told them the third joke too, and even they laughed.'],
+        back: 'It’s all here. I earned it slowly, which I don’t recommend, my back is killing me. I meet up with a few fellows who quit, every week. I don’t want to be near the coin box. Could somebody else count the money? ... Can I come home?' },
+      idea: { effect: 'patience', name: 'Music at the counter', say: 'Waiting’s only waiting if nothing’s happening! At weddings the food was ALWAYS late, and nobody minded, because of me and the flute. Let me play for the queue.' }
+    },
+    kkeutsun: {
+      kind: ['You said my name from all the way across the road. I heard it the whole day.', 'I sat up front at the feast. I didn’t wash one dish. It was very hard and very nice.', 'I think I’m getting louder! Is it bothering you? ... No? Good!', 'There’s a girl who sits by the river, and nobody looks at her. I looked. You showed me how.'],
+      pray: 'For Kkeutsun, and everyone who feels invisible',
+      idea: { effect: 'guests', name: 'Every customer’s name', say: 'I know all their names, you know. Every customer we’ve ever had. What if I stood at the front and said good morning to each one, by name? I think some of them have never had that.' }
+    }
+  };
+  Object.keys(more).forEach((who) => Object.assign(window.TOWN_HEARTS[who], more[who]));
+})();
+
+// Better ways of doing the everyday jobs, thought up by whoever does that job when they trust you deeply
+window.TOWN_KNACKS = {
+  garden: { name: 'Seeds soaked overnight', say: 'I’ve been down in this dirt every day, and I noticed something. The seeds that got rained on in the bag came up fattest. So let’s soak all of them first! We’d get more from every plot.' },
+  icehouse: { name: 'Straw around the ice', say: 'The bottom blocks never melt, and I finally worked out why. It’s the straw. If we pack straw around all of them, I won’t lose half my time to drips.' },
+  shaver: { name: 'A sharper angle', say: 'If you tip the blade just a hair, like this, it stops catching. I only found it because my wrist was sore. It goes much quicker!' },
+  pot: { name: 'A lid on the pot', say: 'It’s so simple I’m embarrassed. Soak the beans while we sleep, and put a lid on. They’re soft in no time.' },
+  mortar: { name: 'Two hands, one song', say: 'I’ve been pounding to a song, and the rice comes together faster when I keep the beat. Listen! It’s all in the resting.' },
+  millstone: { name: 'Fresh grooves in the stone', say: 'The stone’s gone smooth. I ran my fingers over it and there’s nearly no groove left. Let me cut them again. I know just where it drags.' },
+  shop: { name: 'Everything within reach', say: 'I walk round this table four hundred times a day. I moved the beans next to the ice for one morning, just to try it, and I was done before the queue was.' },
+  counter: { name: 'A word for each person waiting', say: 'It’s not the waiting that folks mind, it’s being forgotten. If I tell each one “I see you, you’re next but two,” they’ll wait twice as long and smile about it.' }
+};

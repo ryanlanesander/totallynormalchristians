@@ -146,3 +146,16 @@ button.tile:not(:disabled):active { transform: scale(0.96); }
 @media (max-height: 480px) { .sheet { max-height: 78vh; } .goal { top: 66px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
 .unsaved { position: fixed; left: 12px; bottom: 12px; z-index: 5; margin: 0; padding: 4px 12px; background: var(--ink); color: #fff; border-radius: 999px; font: 600 0.875rem/1.4 Fredoka, sans-serif; pointer-events: none; }
+
+/* Kind words, news and evening prayer */
+.kind li { color: #a8325a; font-weight: 700; }
+.sheet .speech { padding: 12px 14px; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 16px; line-height: 1.45; }
+.modal .news { padding: 10px 14px; background: #e6edf9; border-radius: 14px; text-align: left; font-weight: 700; }
+.intentions { display: grid; gap: 8px; margin-bottom: 14px; }
+.intentions .btn { width: 100%; justify-content: flex-start; text-align: left; line-height: 1.25; border-radius: 18px; }
+.intentions .btn.on { background: #ffe9a8; }
+.own { display: block; text-align: left; font-weight: 700; }
+.own input { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 8px 12px; font: 500 1rem/1.3 Nunito, sans-serif; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 14px; }
+.modal .own + .hint { margin: 4px 0 14px; font-size: 0.875rem; text-align: left; color: var(--muted); }
+#prayers p { margin: 0 0 10px; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
+.modal .answer { font-style: italic; }
