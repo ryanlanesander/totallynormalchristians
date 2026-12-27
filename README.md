@@ -24,6 +24,7 @@ A game on its own page, `/bingsoo-town`: grow crops, turn them into toppings, bu
 - `bingsoo-town-art.js`: the small drawings. Portraits, toppings and bowls are copied from `index.html`, so change them in both places.
 - `bingsoo-town.html` and `bingsoo-town.css`: the page, buttons and panels.
 - The town is saved in the player's browser (`tnc.bingsooTown.v1`) with clock times, so crops and kitchens keep going while the page is closed.
+- When the game is opened as a Claude artifact, the town is also saved to the player's account (`Cloud` in `bingsoo-town.js`), because browser storage can be cleared there. The website version doesn't use this.
 
 ## Coins and issues
 

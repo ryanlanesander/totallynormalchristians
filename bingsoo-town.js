@@ -137,17 +137,86 @@
     };
   }
   let S;
+  const isTown = (t) => !!t && Array.isArray(t.objs) && t.objs.some((o) => o.type === 'shop');
   try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
-  if (!S || !Array.isArray(S.objs) || !S.objs.some((o) => o.type === 'shop')) S = fresh();
-  if (!S.v) { // towns from before there were helpers: one goal was added in the middle of the list
-    if (S.goal >= GOALS.findIndex((g) => g.stat === 'hire')) S.goal++;
-    Object.assign(S, { team: [], traveler: null, nextTraveler: 0, v: 2 });
+  if (!isTown(S)) S = fresh();
+  function migrate() {
+    if (!S.v) { // towns from before there were helpers: one goal was added in the middle of the list
+      if (S.goal >= GOALS.findIndex((g) => g.stat === 'hire')) S.goal++;
+      Object.assign(S, { team: [], traveler: null, nextTraveler: 0, v: 2 });
+    }
+    if (S.v < 3) { // before the mullebanga: its goal went in after the sesame one
+      if (S.goal >= GOALS.findIndex((g) => g.stat === 'mullebanga')) S.goal++;
+      S.v = 3;
+    }
   }
-  if (S.v < 3) { // before the mullebanga: its goal went in after the sesame one
-    if (S.goal >= GOALS.findIndex((g) => g.stat === 'mullebanga')) S.goal++;
-    S.v = 3;
+  migrate();
+  function save() {
+    S.at = now();
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ }
+    Cloud.changed();
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } }
+
+  // When the game is opened as a Claude artifact, the town is also kept with the player's account, because
+  // a browser may throw localStorage away there. On the website `window.claude` is missing and none of this runs.
+  // Nothing is written until the account has answered, so a new town can never cover a saved one.
+  const Cloud = (() => {
+    const on = !!(window.claude && window.claude.use), me = Math.random().toString(36).slice(2);
+    const bootAt = S.at || 0;
+    let ref = null, answered = false, checking = false, dirty = false, busy = false, timer = 0, wait = 3000, hiddenAt = 0, failed = false;
+    const xp = (t) => t.xp || 0, resets = (t) => t.resets || 0;
+    // Is town a further along than town b? "Start over" counts as further, or an old town would come back.
+    const ahead = (a, b) => resets(a) !== resets(b) ? resets(a) > resets(b) : xp(a) > xp(b);
+    const level = (a, b) => resets(a) === resets(b) && xp(a) === xp(b);
+    const townIn = (snap) => { const d = snap.exists && snap.data(); return d && isTown(d.town) ? { by: d.by, town: JSON.parse(JSON.stringify(d.town)) } : null; };
+    function trouble(yes) { failed = yes; $('unsaved').hidden = !yes; }
+    function later(ms) { if (!timer) timer = setTimeout(() => { timer = 0; push(); }, ms); }
+    function push() {
+      if (!answered || checking || busy || !dirty) return;
+      dirty = false; busy = true;
+      ref.set({ by: me, town: JSON.parse(JSON.stringify(S)) }).then(() => { wait = 3000; trouble(false); }, () => { dirty = true; wait = Math.min(30000, wait * 2); trouble(true); })
+        .then(() => { busy = false; if (dirty) { if (document.hidden && !failed) push(); else later(wait); } });
+    }
+    function heard(snap) {
+      if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;
+      const c = townIn(snap);
+      if (!answered) {
+        answered = true; trouble(false);
+        if (c && (ahead(c.town, S) || (level(c.town, S) && (c.town.at || 0) >= bootAt))) adopt(c.town);
+        else if (xp(S) || c) { dirty = true; later(0); }
+        opened();
+      } else if (c && c.by !== me && ahead(c.town, S)) adopt(c.town); // played further on another device
+    }
+    function listen() {
+      ref.onSnapshot(heard, () => { if (!answered) lost(); setTimeout(listen, 15000); });
+    }
+    async function start() {
+      const slow = setTimeout(() => { if (!answered) lost(); }, 10000);
+      try {
+        const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+        const id = db && user && await user.id();
+        if (!id) throw new Error('no account');
+        ref = db.doc('data/users/' + id + '/town'); listen();
+      } catch (e) { clearTimeout(slow); lost(); }
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!answered) return;
+      if (document.hidden) { hiddenAt = now(); push(); return; }
+      // Back after a while: another device may have carried on, so look before saving over it
+      checking = true;
+      ref.get().then((snap) => { const c = townIn(snap); if (c && c.by !== me && (ahead(c.town, S) || (level(c.town, S) && c.town.at > hiddenAt))) adopt(c.town); }, () => {})
+        .then(() => { checking = false; push(); });
+    });
+    window.addEventListener('pagehide', push);
+    return { on, start, changed() { if (on) { dirty = true; if (answered) later(wait); } }, get failed() { return failed || !answered; } };
+  })();
+  function adopt(town) { S = town; migrate(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* storage unavailable */ } showTown(); }
+  function opened() { if (!$('modal').hidden && $('modal-card').querySelector('[data-finding]')) $('modal').hidden = true; if (!S.welcomed) welcome(); }
+  function lost() {
+    $('unsaved').hidden = false;
+    if ($('modal').hidden || !$('modal-card').querySelector('[data-finding]')) return;
+    openModal('<div class="art" data-finding>' + img('eun') + '</div><h2 id="modal-title">Can’t find your town yet</h2><p>Your saved town is safe, but it can’t be reached right now. If it doesn’t open in a moment, close the game and open it again. If you play now, this visit may not be saved.</p><button type="button" class="btn btn-go" data-do="play-anyway">Play anyway</button>');
+  }
 
   const have = (g) => S.goods[g] || 0;
   const give = (g, n) => { S.goods[g] = have(g) + n; };
@@ -765,7 +834,7 @@
       return '<div class="head">' + img(w.who) + '<div><h2 id="sheet-title">Teach ' + folk(w.who).name + '</h2><p>Practise for more stars, or show them a different job.</p></div></div>' + jobTiles(openJobs(w.job), w.job);
     },
     menu() {
-      return '<h2 id="sheet-title">Rosy Bingsoo Town</h2><p>Your town saves by itself in this browser, and keeps growing while you’re away.</p><div class="row">' +
+      return '<h2 id="sheet-title">Rosy Bingsoo Town</h2><p>' + (!Cloud.on ? 'Your town saves by itself in this browser' : Cloud.failed ? 'Your town isn’t saving right now' : 'Your town saves by itself to your Claude account') + ', and keeps growing while you’re away.</p><div class="row">' +
         '<button type="button" class="btn btn-pink" data-do="sound">Sound: ' + (S.sound ? 'on' : 'off') + '</button><a class="btn" style="color:inherit;text-decoration:none" href="https://totallynormalchristians.com">Totally Normal Christians</a>' +
         '<button type="button" class="btn" data-do="reset-ask">Start over</button></div>';
     },
@@ -818,6 +887,11 @@
     $('goal-count').textContent = cheer ? '+' + cheer.coins + ' coins' : g && g.n > 1 ? Math.min(goalCount(g), g.n) + ' of ' + g.n : '';
   }
   function after() { save(); hud(); renderSheet(); }
+  // Draw a different town from scratch: after starting over, or when a saved one arrives
+  function showTown() {
+    Lesson.stop(); $('modal').hidden = true; if (ghost) { ghost = null; placingBar(); }
+    cheer = null; travelerX = null; Object.keys(at).forEach((k) => delete at[k]); pops = []; bits = []; leaving = []; closeSheet(); home(); hud();
+  }
 
   document.addEventListener('click', (e) => {
     const b = e.target.closest('[data-do]');
@@ -836,7 +910,8 @@
       buy() { startPlacing(id); }, move() { startPlacing(a.type, a); }, sell() { sell(a); }, land() { buyLand(id); },
       sound() { S.sound = !S.sound; after(); sound('pop'); },
       'reset-ask'() { openSheet('reset'); },
-      reset() { S = fresh(); cheer = null; travelerX = null; Object.keys(at).forEach((k) => delete at[k]); pops = []; bits = []; leaving = []; closeSheet(); home(); after(); welcome(); }
+      reset() { const n = (S.resets || 0) + 1; S = fresh(); S.resets = n; showTown(); save(); welcome(); },
+      'play-anyway'() { $('modal').hidden = true; if (!S.welcomed) welcome(); }
     }[b.dataset.do] || (() => {}))();
   });
   $('sheet-close').onclick = closeSheet;
@@ -950,7 +1025,7 @@
   canvas.addEventListener('pointerup', lift); canvas.addEventListener('pointercancel', lift);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.004)); }, { passive: false });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (!$('modal').hidden) closeModal(); else if (ghost) { ghost = null; placingBar(); } else closeSheet(); return; }
+    if (e.key === 'Escape') { if (!$('modal').hidden) { if (!$('modal-card').querySelector('[data-finding]')) closeModal(); } else if (ghost) { ghost = null; placingBar(); } else closeSheet(); return; }
     if (document.activeElement !== canvas && document.activeElement !== document.body) return;
     const step = 50 / V.z, k = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
     if (k) { V.tx = null; V.x += k[0]; V.y += k[1]; clampView(); e.preventDefault(); }
@@ -1165,7 +1240,10 @@
   document.querySelectorAll('[data-pic]').forEach((e) => { if (e.tagName === 'IMG') e.src = Scene.uri(e.dataset.pic); else e.style.backgroundImage = 'url("' + Scene.uri(e.dataset.pic).replace(/'/g, '%27') + '")'; });
   window.addEventListener('resize', resize);
   resize(); home(); hud();
-  if (!S.welcomed) welcome();
+  if (Cloud.on) {
+    openModal('<div class="art" data-finding>' + img('eun') + '</div><h2 id="modal-title">Finding your town…</h2>');
+    Cloud.start();
+  } else if (!S.welcomed) welcome();
   Scene.ready.then(() => { Scene.clearSprites(); requestAnimationFrame(frame); });
   if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 14px Fredoka'), document.fonts.load('700 10px Gaegu')]).then(Scene.clearSprites, () => {});
 

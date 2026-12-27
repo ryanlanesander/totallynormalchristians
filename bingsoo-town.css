@@ -129,3 +129,4 @@ button.tile:not(:disabled):active { transform: scale(0.96); }
 @media (min-width: 900px) { .sheet { bottom: 16px; border-bottom: 4px solid var(--ink); border-radius: 26px; box-shadow: 6px 6px 0 var(--ink); } }
 @media (max-height: 480px) { .sheet { max-height: 78vh; } .goal { top: 66px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } }
+.unsaved { position: fixed; left: 12px; bottom: 12px; z-index: 5; margin: 0; padding: 4px 12px; background: var(--ink); color: #fff; border-radius: 999px; font: 600 0.875rem/1.4 Fredoka, sans-serif; pointer-events: none; }
