@@ -45,13 +45,13 @@ window.TOWN_FOLK = (() => {
     braid: (h) => `<path d="M74,62 q14,8 8,20 q6,10 -4,14 q-10,-4 -6,-14z" fill="${h}"/><path d="M18,62 Q16,28 50,28 Q84,28 82,62 Q70,42 48,44 Q28,44 18,62Z" fill="${h}"/>`
   };
   const FACE = {
-    none: '', beard: (h) => `<path d="M26,72 Q38,68 50,74 Q62,68 74,72 Q70,94 50,95 Q30,94 26,72Z" fill="${h}"/><path d="M42,79 Q50,86 58,79" fill="none"/>`,
+    none: '', beard: (h, sad) => `<path d="M26,72 Q38,68 50,74 Q62,68 74,72 Q70,94 50,95 Q30,94 26,72Z" fill="${h}"/><path d="${sad ? 'M43,84 Q50,78 57,84' : 'M42,79 Q50,86 58,79'}" fill="none"/>`,
     stubble: () => '<g fill="#8a6a50" stroke="none"><circle cx="36" cy="82" r="1.4"/><circle cx="43" cy="86" r="1.4"/><circle cx="57" cy="86" r="1.4"/><circle cx="64" cy="82" r="1.4"/></g>'
   };
-  const make = (p) => `<g ${S}><path d="M12,100 Q16,86 50,88 Q84,86 88,100Z" fill="${p.coat}"/><ellipse cx="50" cy="60" rx="32" ry="31" fill="${p.skin}"/>` +
-    HAIR[p.hair](p.dye, p.cloth) + '<path d="M35,57 q4,-6 8,0 M57,57 q4,-6 8,0" fill="none" stroke-width="2.5"/>' +
+  const make = (p, sad) => `<g ${S}><path d="M12,100 Q16,86 50,88 Q84,86 88,100Z" fill="${p.coat}"/><ellipse cx="50" cy="60" rx="32" ry="31" fill="${p.skin}"/>` +
+    HAIR[p.hair](p.dye, p.cloth) + `<path d="${sad ? 'M33,58 L43,53 M67,58 L57,53' : 'M35,57 q4,-6 8,0 M57,57 q4,-6 8,0'}" fill="none" stroke-width="2.5"/>` +
     '<g fill="#15110f" stroke="none"><ellipse cx="39" cy="65" rx="3" ry="4.5"/><ellipse cx="61" cy="65" rx="3" ry="4.5"/></g><g fill="#ee9ba0" stroke="none"><circle cx="30" cy="73" r="4.5"/><circle cx="70" cy="73" r="4.5"/></g>' +
-    (p.face ? FACE[p.face](p.dye) : '') + (p.face === 'beard' ? '' : '<path d="M42,76 Q50,84 58,76" fill="none"/>') + '</g>';
+    (p.face ? FACE[p.face](p.dye, sad) : '') + (p.face === 'beard' ? '' : `<path d="${sad ? 'M43,81 Q50,75 57,81' : 'M42,76 Q50,84 58,76'}" fill="none"/>`) + '</g>';
   const folk = [
     { id: 'dolsoe', name: 'Dolsoe', skin: '#e9c49a', dye: '#2b211d', hair: 'messy', face: 'stubble', coat: '#8d9a6b', legs: '#c9b592', hello: 'I’ve walked a long way and slept under a lot of bridges. Got any work?', thanks: 'A job AND a room? There’s something in my eye.' },
     { id: 'boksun', name: 'Boksun', skin: '#f3d0a8', dye: '#5b4038', hair: 'scarf', cloth: '#d9705a', coat: '#c98d5c', legs: '#8a6f5a', hello: 'I’m only passing through. Unless somebody needs a hard worker?', thanks: 'My own door! I’m going to open and close it all night.' },
@@ -62,6 +62,19 @@ window.TOWN_FOLK = (() => {
     { id: 'gapdol', name: 'Gapdol', skin: '#e3b88a', dye: '#6b3f22', hair: 'topknot', face: 'stubble', coat: '#c2a24c', legs: '#7a6a5a', hello: 'Is that bingsoo? I mean, is that a job opening?', thanks: 'I won’t eat the bingsoo. I won’t eat ALL the bingsoo.' },
     { id: 'kkeutsun', name: 'Kkeutsun', skin: '#f5d6b4', dye: '#4a3226', hair: 'scarf', cloth: '#5d86c9', coat: '#d98a9c', legs: '#efe4d2', hello: 'Most folks look right past me. Thanks for stopping.', thanks: 'You learned my name. That’s the best part.' }
   ];
-  folk.forEach((p) => { window.TOWN_ART[p.id] = make(p); });
+  folk.forEach((p) => { window.TOWN_ART[p.id] = make(p); window.TOWN_ART[p.id + '_low'] = make(p, true); });
   return folk;
 })();
+
+// Gifts for the helpers
+Object.assign(window.TOWN_ART, (() => {
+  const g = (inner) => '<g stroke="#15110f" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">' + inner + '</g>';
+  return {
+    heart: g('<path d="M50,86 C10,58 10,18 34,18 Q46,18 50,32 Q54,18 66,18 C90,18 90,58 50,86Z" fill="#ff6b8f"/><path d="M28,34 Q30,28 36,28" fill="none" stroke="#fffdf8"/>'),
+    blanket: g('<path d="M14,40 Q14,28 26,28 L78,28 Q88,28 88,38 L88,74 Q88,82 78,82 L24,82 Q14,82 14,72Z" fill="#7fa6d9"/><path d="M14,46 H88 M14,64 H88" stroke="#fffdf8" stroke-width="6"/><path d="M14,40 Q14,28 26,28 L78,28 Q88,28 88,38 L88,74 Q88,82 78,82 L24,82 Q14,82 14,72Z" fill="none"/><path d="M14,40 Q24,52 34,40 L34,28" fill="#f6c445"/><path d="M24,82 v8 M38,82 v8 M52,82 v8 M66,82 v8 M78,82 v8" fill="none"/>'),
+    lantern: g('<path d="M36,20 Q50,4 64,20" fill="none"/><rect x="34" y="20" width="32" height="10" rx="3" fill="#a86b4c"/><path d="M30,30 H70 Q84,54 70,78 H30 Q16,54 30,30Z" fill="#ffd873"/><path d="M44,30 Q36,54 44,78 M56,30 Q64,54 56,78" fill="none" stroke-width="3"/><path d="M50,64 Q40,56 50,42 Q60,56 50,64Z" fill="#ff8a4c" stroke-width="3"/><rect x="34" y="78" width="32" height="10" rx="3" fill="#a86b4c"/>'),
+    book: g('<path d="M18,20 L74,14 L84,76 L28,84Z" fill="#fffdf8"/><path d="M14,22 L68,16 L78,80 L24,88Z" fill="#5d86c9"/><path d="M24,21 L34,87" fill="none"/><path d="M42,32 L60,30 L63,48 L45,50Z" fill="#fffdf8"/><path d="M18,34 l9,-1 M20,50 l9,-1 M23,66 l9,-1" stroke="#fffdf8" fill="none" stroke-width="3"/>'),
+    flute: g('<path d="M12,72 L78,14 L88,26 L22,84Z" fill="#d9b25c"/><path d="M26,60 L36,72 M66,25 L76,37" fill="none"/><g fill="#15110f" stroke="none"><circle cx="43" cy="55" r="3.4"/><circle cx="51" cy="48" r="3.4"/><circle cx="59" cy="41" r="3.4"/></g><path d="M22,84 q-2,8 4,12" fill="none" stroke="#e2476f"/>'),
+    socks: g('<path d="M50,14 H76 V52 Q76,62 86,70 Q92,82 78,86 Q62,86 50,66Z" fill="#f59ab5"/><path d="M50,24 H76" stroke="#fffdf8" fill="none"/><path d="M18,18 H46 V56 Q46,66 56,74 Q62,88 46,90 Q30,90 18,70Z" fill="#7ec8a9"/><path d="M18,30 H46" stroke="#fffdf8" fill="none"/><path d="M18,40 H46" stroke="#fffdf8" fill="none"/>')
+  };
+})());

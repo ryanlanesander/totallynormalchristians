@@ -5,7 +5,7 @@
   'use strict';
   const { P, HW, HH, pic, label, bubble, INK } = window.TOWN_SCENE;
   const Scene = window.TOWN_SCENE;
-  const Lesson = window.TOWN_LESSON, JOBS = Lesson.JOBS, FOLK = window.TOWN_FOLK;
+  const Lesson = window.TOWN_LESSON, JOBS = Lesson.JOBS, FOLK = window.TOWN_FOLK, HEARTS = window.TOWN_HEARTS;
   const $ = (id) => document.getElementById(id);
   const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -88,6 +88,14 @@
   ];
   // Helpers. rest: seconds between jobs for 1, 2 and 3 stars. Each finished job costs WAGE coins.
   const TEAM = { level: 2, rest: [0, 8, 4.5, 2], stays: 180, gap: 60, hire: 15, more: 10, shopRooms: 1, houseRooms: 2 };
+  // Helpers have hard days: about one at a time, `gap` seconds apart. `slow` is how much longer jobs take while
+  // they're low, and after they've been heard but not yet encouraged. Friendship points (up to `most`, 4 to a heart)
+  // each make them `perPoint` quicker for good. `glad` is a quicker spell in seconds, `boost` how much quicker.
+  const CARE = { first: 120, gap: [240, 420], slow: [1, 2.5, 1.5], most: 20, perPoint: 0.02, boost: 1.4, glad: { heard: 60, right: 240, gift: 120, favorite: 240 },
+    points: { heard: 1, right: 2, chat: 1, gift: 1, favorite: 2 }, rest: 60, chatRest: 120, giftRest: 240 };
+  // Bought gifts; any bingsoo or rice cakes in the basket can be given too
+  const GIFTS = { blanket: { name: 'Warm blanket', cost: 25 }, lantern: { name: 'Little lantern', cost: 25 }, book: { name: 'Reading book', cost: 25 }, flute: { name: 'Bamboo flute', cost: 25 }, socks: { name: 'New socks', cost: 15 } };
+  const TREATS = ['tteok', 'bowl_redbean', 'bowl_strawberry', 'bowl_injeolmi', 'bowl_sesame'];
   const WAGE = 1;
   const CART_AWAY = 45; // seconds Jang is gone with a delivery
 
@@ -569,9 +577,85 @@
       hush = true;
       const did = work(w, m, list);
       hush = false;
-      if (did) { m.next = now() + TEAM.rest[w.stars] * 1000; m.busy = now() + 900; list = null; }
+      if (did) { m.next = now() + TEAM.rest[w.stars] * 1000 * pace(w); m.busy = now() + 900; list = null; }
     });
   }
+  // ---------- Caring for the helpers ----------
+  // On a helper: low (1 = having a hard time, 2 = heard but not encouraged yet), talked (hard talks finished), heardAt
+  // (the talk they've already opened up about), chats (lighter things shared), bond (friendship points), and the times
+  // gladUntil, talkAt, chatAt and giftAt.
+  const mate = (who) => S.team.find((w) => w.who === who);
+  const pace = (w) => CARE.slow[w.low || 0] / ((1 + CARE.perPoint * (w.bond || 0)) * (w.gladUntil > now() ? CARE.boost : 1));
+  const befriend = (w, how) => { w.bond = Math.min(CARE.most, (w.bond || 0) + CARE.points[how]); if (CARE.glad[how]) w.gladUntil = Math.max(w.gladUntil || 0, now() + CARE.glad[how] * 1000); };
+  const cheered = (w) => { w.low = 0; S.nextLow = now() + (CARE.gap[0] + Math.random() * (CARE.gap[1] - CARE.gap[0])) * 1000; S.lastLow = w.who; };
+  const talkOf = (w) => HEARTS[w.who].talks[w.talked || 0] || HEARTS[w.who].again;
+  const canTalk = (w) => w.low && now() >= (w.talkAt || 0);
+  const moreChats = (w) => (w.chats || 0) < HEARTS[w.who].chats.length;
+  const knows = (w) => (w.chats || 0) > 1 || w.favorite; // the second chat gives away their favorite gift
+  let careFrom = 0; // nobody has a hard day the moment the game opens
+  function runCare() {
+    if (!S.team.length) return;
+    careFrom = careFrom || now() + 45000;
+    if (!S.nextLow) S.nextLow = now() + CARE.first * 1000;
+    if (S.team.some((w) => w.low) || now() < S.nextLow || now() < careFrom || !$('modal').hidden || ghost) return;
+    const w = pick(S.team.length > 1 ? S.team.filter((k) => k.who !== S.lastLow) : S.team);
+    w.low = 1; w.talkAt = 0; toast('Something is weighing on ' + folk(w.who).name); save();
+  }
+  function mood(w) {
+    if (w.low === 1) return 'Having a hard time, working slowly';
+    if (w.low) return 'A little lighter, but still down';
+    return w.gladUntil > now() ? 'In good spirits, working fast' : 'Doing all right';
+  }
+  const hearts = (w) => {
+    const n = Math.floor((w.bond || 0) / 4), part = ((w.bond || 0) % 4) * 25;
+    return '<span class="hearts" role="img" aria-label="Friendship ' + n + ' of 5 hearts">' + [0, 1, 2, 3, 4].map((i) => '<i style="--full:' + (i < n ? 100 : i === n ? part : 0) + '%">♥</i>').join('') + '</span>';
+  };
+  const face = (w) => img(w.low ? w.who + '_low' : w.who);
+  function talkModal(w, title, body, buttons) {
+    openModal('<div class="art">' + face(w) + '</div><h2 id="modal-title" class="lesson-title">' + title + '</h2>' + body + '<div class="says">' + buttons + '</div>');
+  }
+  const says = (text) => '<p class="speech">“' + text + '”</p>';
+  const gained = (text) => '<p class="gained">' + img('heart') + text + '</p>';
+  const DONE = '<button type="button" class="btn btn-go" data-do="modal-close">';
+  function talk(w) {
+    if (!canTalk(w)) { sound('no'); return; }
+    const name = folk(w.who).name, t = talkOf(w), key = w.talked || 0, first = w.low === 1 || w.heardAt !== key;
+    // Being listened to helps by itself, whatever is said next
+    if (first) { w.heardAt = key; befriend(w, 'heard'); }
+    w.low = 2; sound('pop'); after();
+    const turn = (key + name.length) % 3; // so the kindest reply isn't always in the same place
+    talkModal(w, name, says(t.say) + (first ? gained('You listened. That helped a little already.') : ''),
+      [0, 1, 2].map((i) => (i + turn) % 3).map((i) => '<button type="button" class="btn" data-do="reply" data-id="' + w.who + ':' + i + '">' + t.replies[i][0] + '</button>').join(''));
+  }
+  function reply(w, i) {
+    const name = folk(w.who).name, t = talkOf(w), answer = says(t.replies[i][1]);
+    if (i) {
+      w.talkAt = now() + CARE.rest * 1000; sound('pop'); after();
+      talkModal(w, name, answer + '<p>Give ' + name + ' some time, then try again. A gift might help too.</p>', DONE + 'All right</button>');
+      return;
+    }
+    befriend(w, 'right'); cheered(w); w.talked = Math.min(HEARTS[w.who].talks.length, (w.talked || 0) + 1);
+    sound('level'); after(); warm(w);
+    talkModal(w, name, answer + gained(name + ' feels cared for, and works faster for a while.'), DONE + 'I’m here anytime</button>');
+  }
+  function chat(w) {
+    if (w.low || !moreChats(w) || now() < (w.chatAt || 0)) { sound('no'); return; }
+    const line = HEARTS[w.who].chats[w.chats || 0];
+    w.chats = (w.chats || 0) + 1; w.chatAt = now() + CARE.chatRest * 1000; befriend(w, 'chat'); sound('pop'); after();
+    talkModal(w, 'You sat down with ' + folk(w.who).name, '<p>' + line + '</p>' + gained('You know each other a little better.'), DONE + 'Good talk</button>');
+  }
+  function gift(w, g) {
+    const bought = GIFTS[g], name = folk(w.who).name, best = HEARTS[w.who].loves === g, knew = knows(w);
+    if (now() < (w.giftAt || 0) || (bought ? S.coins < bought.cost : !have(g))) { sound('no'); return; }
+    if (bought) S.coins -= bought.cost; else S.goods[g]--;
+    w.giftAt = now() + CARE.giftRest * 1000; befriend(w, best ? 'favorite' : 'gift');
+    if (best) w.favorite = true;
+    const was = w.low; if (was && best) cheered(w); else if (was) w.low = 2;
+    sound('level'); after(); warm(w);
+    openModal('<div class="art">' + img(w.who) + img(g) + '</div><h2 id="modal-title" class="lesson-title">' + (best ? name + ' loves it!' : name + ' says thank you') + '</h2>' +
+      '<p>' + (best ? knew ? 'You remembered. That means more than the gift.' : 'How did you know? It’s ' + name + '’s favorite.' : 'It’s nice to be thought of.') + '</p>' + gained(was && !best ? 'A little lighter now. A talk would still help.' : name + ' works faster for a while.') + DONE + 'You’re welcome</button>');
+  }
+  function warm(w) { const m = at[w.who], p = m && m.px != null ? P(m.px, m.py) : null; if (p) { burst(p[0], p[1] - 50, ['#ff6b8f', '#ffd1dc', '#fffdf8'], 16); popText(p[0], p[1] - 70, '', 'heart'); } }
   const wage = (n) => { S.coins = Math.max(0, S.coins - WAGE * n); };
   function work(w, m, list) {
     const { need, urgent } = list, mostNeeded = (a, b) => (urgent[b] || 0) - (urgent[a] || 0) || need[b] - need[a];
@@ -608,7 +692,10 @@
     if (go) { const k = Math.min(1, dt * 3 / far); m.px += dx * k; m.py += dy * k; }
     const p = P(m.px, m.py), hop = !still && now() < (m.busy || 0) ? Math.abs(Math.sin(t * 12)) * 6 : 0;
     Scene.person(c, w.who, p[0], p[1] - hop, t, go, 'apron');
-    if (S.coins < WAGE) { bubble(c, p[0], p[1] - 74, 34, 28); pic(c, 'coin', p[0], p[1] - 97, 20); }
+    if (w.low) {
+      const y = p[1] - 74; bubble(c, p[0], y, 44, 30, w.low === 1 ? '#cfdcf2' : '#fffdf8');
+      [-1, 0, 1].forEach((i) => Scene.oval(c, p[0] + i * 11, y - 24 - (still ? 0 : Math.max(0, Math.sin(t * 4 - i)) * 3), 3, 3, '#15110f', 0));
+    } else if (S.coins < WAGE) { bubble(c, p[0], p[1] - 74, 34, 28); pic(c, 'coin', p[0], p[1] - 97, 20); }
   }
 
   // ---------- The mullebanga ----------
@@ -833,8 +920,8 @@
       return top + roomless + '<h3>Which job will you show them?</h3>' + jobTiles(openJobs()) + '<div class="row">' + bye + '</div>';
     },
     team() {
-      return '<h2 id="sheet-title">Your helpers</h2><p>Each one earns ' + WAGE + ' coin for every job. Rooms: ' + S.team.length + ' of ' + rooms() + ' taken.</p>' + S.team.map((w, i) =>
-        '<div class="recipe">' + img(w.who) + '<div><b>' + folk(w.who).name + '</b>' + JOBS[w.job].name + '<span class="needs">' + stars(w.stars) + '</span></div><button type="button" class="btn btn-pink" data-do="train" data-id="' + i + '">Teach</button></div>').join('') +
+      return '<h2 id="sheet-title">Your helpers</h2><p>Each one earns ' + WAGE + ' coin for every job. Rooms: ' + S.team.length + ' of ' + rooms() + ' taken.</p>' + S.team.slice().sort((a, b) => (b.low ? 1 : 0) - (a.low ? 1 : 0)).map((w) =>
+        '<div class="recipe">' + face(w) + '<div><b>' + folk(w.who).name + '</b>' + JOBS[w.job].name + '<span class="needs">' + stars(w.stars) + hearts(w) + '</span>' + (w.low ? '<small class="mood">' + mood(w) + '</small>' : '') + '</div><button type="button" class="btn ' + (w.low ? 'btn-go' : 'btn-pink') + '" data-do="visit" data-id="' + w.who + '" aria-label="Visit ' + folk(w.who).name + '">Visit</button></div>').join('') +
         (S.team.length >= rooms() ? '<p style="margin-top:12px">Build a neighbour’s house to make room for two more.</p>' : '');
     },
     mill() {
@@ -845,6 +932,19 @@
           (S.team.length ? '<button type="button" class="btn' + (prioritized(g) ? ' btn-go' : '') + '" data-do="first" data-id="' + g + '" aria-pressed="' + prioritized(g) + '" aria-label="Prioritize ' + GOODS[g] + '">' + (prioritized(g) ? 'Prioritized' : 'Prioritize') + '</button>' : '<span></span>') + '</div>').join('') +
         '<div class="recipe">' + img('coin') + '<div><b>Wood and rope</b><span class="needs"><span class="' + (S.coins < m.cost ? 'short' : '') + '">' + S.coins + '/' + m.cost + '</span></span></div><span></span></div>' +
         '<div class="row"><button type="button" class="btn btn-go" data-do="raise"' + (canRaise() ? '' : ' disabled') + '>Call the whole town</button></div>';
+    },
+    person(who) {
+      const w = mate(who), f = folk(who), h = HEARTS[who], wait = (w.giftAt || 0) > now(), later = w.low ? (w.talkAt || 0) > now() : (w.chatAt || 0) > now();
+      const known = h.talks.slice(0, Math.max(w.talked || 0, w.heardAt == null ? 0 : Math.min(h.talks.length, w.heardAt + 1))).map((t) => t.fact);
+      const facts = h.chats.slice(0, w.chats || 0).concat(known);
+      const tile = (g, name, small, off) => '<button type="button" class="tile' + (knows(w) && h.loves === g ? ' on' : '') + '" data-do="gift" data-id="' + who + ':' + g + '"' + (off || wait ? ' disabled' : '') + '>' + img(g) + name + '<small>' + (knows(w) && h.loves === g ? '♥ ' : '') + small + '</small></button>';
+      return '<div class="head">' + face(w) + '<div><h2 id="sheet-title">' + f.name + '</h2>' + hearts(w) + '<p>' + mood(w) + '</p></div></div>' +
+        '<div class="row">' + (w.low || moreChats(w) ? '<button type="button" class="btn btn-go" data-do="' + (w.low ? 'talk' : 'chat') + '" data-id="' + who + '"' + (later ? ' disabled' : '') + '>' + (later ? (w.low ? 'Needs a little time' : 'Just talked') : w.low ? 'How are you, really?' : 'Sit and chat') + '</button>' : '') +
+        '<button type="button" class="btn btn-pink" data-do="train" data-id="' + who + '">Teach</button></div>' +
+        '<h3>What you know about ' + f.name + '</h3>' + (facts.length ? '<ul class="facts">' + facts.map((t) => '<li>' + t + '</li>').join('') + '</ul>' : '<p>Not much yet. Sit and chat a while.</p>') +
+        '<h3>Give a gift</h3>' + (wait ? '<p>' + f.name + ' is still enjoying the last one.</p>' : '') + '<div class="tiles">' +
+        TREATS.filter((g) => have(g) || (knows(w) && h.loves === g)).map((g) => tile(g, GOODS[g], have(g) + ' in basket', !have(g))).join('') +
+        Object.keys(GIFTS).map((g) => tile(g, GIFTS[g].name, coin(GIFTS[g].cost), S.coins < GIFTS[g].cost)).join('') + '</div>';
     },
     train(w) {
       return '<div class="head">' + img(w.who) + '<div><h2 id="sheet-title">Teach ' + folk(w.who).name + '</h2><p>Practise for more stars, or show them a different job.</p></div></div>' + jobTiles(openJobs(w.job), w.job);
@@ -875,6 +975,7 @@
     // Close panels whose subject has moved on
     if (sheet.name === 'growing' && (!a.crop || ripe(a))) { closeSheet(); return; }
     if (sheet.name === 'mill' && !millPlot()) { closeSheet(); return; }
+    if (sheet.name === 'person' && !mate(a)) { closeSheet(); return; }
     if (sheet.name === 'traveler' && !S.traveler) { closeSheet(); return; }
     if (sheet.name === 'guest' && !(S.guests[a] && S.guests[a].want)) { closeSheet(); return; }
     const html = PANELS[sheet.name](a);
@@ -887,12 +988,15 @@
     $('sheet-body').querySelectorAll('[data-to]').forEach((i) => { const f = +i.dataset.from, t = +i.dataset.to; i.style.width = Math.max(0, Math.min(100, (now() - f) / (t - f) * 100)) + '%'; });
     $('sheet-body').querySelectorAll('[data-left]').forEach((b) => { b.textContent = time(Math.max(1, Math.ceil((+b.dataset.left - now()) / 1000))); });
   }
+  function visit(w) { const m = at[w.who]; openSheet('person', w.who, m && m.px != null ? P(m.px, m.py) : null); }
   const openBuild = () => openSheet('build');
   function openModal(html) { Lesson.stop(); $('modal-card').innerHTML = html; drawThumbs($('modal-card')); $('modal').hidden = false; const b = $('modal-card').querySelector('button'); if (b) b.focus({ preventScroll: true }); }
   function closeModal() { Lesson.stop(); $('modal').hidden = true; if (!S.welcomed) { S.welcomed = true; save(); } }
 
   function hud() {
     $('team-btn').hidden = !S.team.length;
+    const low = S.team.find((w) => w.low); $('team-btn').classList.toggle('alert', !!low);
+    $('team-btn').setAttribute('aria-label', low ? 'Helpers. ' + folk(low.who).name + ' is having a hard time' : 'Helpers');
     $('coin-no').textContent = S.coins; $('level-no').textContent = S.level;
     const a = LEVELS[S.level], b = LEVELS[S.level + 1];
     $('level-fill').style.width = (b ? Math.min(100, (S.xp - a) / (b - a) * 100) : 100) + '%';
@@ -919,7 +1023,9 @@
       cook() { cook(a, id); }, collect() { collect(a); },
       serve() { serve(a); }, away() { sendAway(a); },
       'go-shop'() { const o = S.objs.find((k) => k.type === 'shop'); openSheet('kitchen', o, centre(o)); },
-      teach() { teach(id, sheet.name === 'train' ? a : null); }, again() { teach(id, null); }, train() { openSheet('train', S.team[+id]); },
+      teach() { teach(id, sheet.name === 'train' ? a : null); }, again() { teach(id, null); }, train() { openSheet('train', mate(id)); },
+      visit() { visit(mate(id)); }, talk() { talk(mate(id)); }, chat() { chat(mate(id)); },
+      reply() { const [who, i] = id.split(':'); reply(mate(who), +i); }, gift() { const [who, g] = id.split(':'); gift(mate(who), g); },
       mill() { openSheet('mill', null, P(WATERMILL.x + 1, WATERMILL.y + 1)); }, raise: raiseMill,
       first() { S.first = Object.assign({}, S.first, { [id]: !prioritized(id) }); sound('pop'); after(); },
       hire() { closeSheet(); hire(); }, bye() { closeSheet(); farewell(); }, 'lesson-stop': closeModal,
@@ -952,12 +1058,15 @@
   }
   function hit(w) {
     const near = (p, r, h) => Math.abs(w[0] - p[0]) < r && w[1] < p[1] + 8 && w[1] > p[1] - h;
+    // Someone having a hard time can be tapped by their bubble, wherever they're standing
+    const low = S.team.find((k) => { const m = at[k.who]; if (!k.low || !m || m.px == null) return false; const p = P(m.px, m.py); return near([p[0], p[1] - 62], 26, 60); });
+    if (low) return { helper: low };
     if (S.traveler && near(P(travelerX == null ? STOP[0] : travelerX, STOP[1]), 28, 124)) return { traveler: true };
     for (let i = 0; i < S.guests.length; i++) {
       const g = S.guests[i]; if (!g || !g.want) continue;
       const p = guestPos(g); if (Math.abs(w[0] - p[0]) < 30 && w[1] < p[1] + 8 && w[1] > p[1] - 128) return { guest: i };
     }
-    if (S.team.some((k) => k.job !== 'garden' && helperSpot(k) && near(P(...helperSpot(k)), 16, 66))) return { team: true };
+    const helper = S.team.find((k) => k.job !== 'garden' && helperSpot(k) && near(P(...helperSpot(k)), 16, 66)); if (helper) return { helper };
     if (S.cart && !S.cart.back) { const p = P(CART[0], CART[1]); if (w[0] > p[0] - 105 && w[0] < p[0] + 65 && w[1] < p[1] + 10 && w[1] > p[1] - 100) return { cart: true }; }
     // "Ready" bubbles float above everything, so they win over whatever is behind them
     const full = S.objs.find((o) => { if (!o.jobs || !doneJobs(o).length) return false; const p = centre(o), y = p[1] - look(o).tall; return Math.abs(w[0] - p[0]) < 28 && w[1] < y + 6 && w[1] > y - 48; });
@@ -976,7 +1085,7 @@
     if (h.guest != null) { const p = guestPos(S.guests[h.guest]); openSheet('guest', h.guest, p); return; }
     if (h.traveler) { openSheet('traveler', null, P(STOP[0], STOP[1])); return; }
     if (h.mill) { openSheet('mill', null, P(WATERMILL.x + 1, WATERMILL.y + 1)); return; }
-    if (h.team) { openSheet('team'); return; }
+    if (h.helper) { visit(h.helper); return; }
     if (h.cart) { openSheet('cart', null, P(CART[0], CART[1])); return; }
     if (h.land) { openSheet('land', h.land.id, P(h.land.x + 3.5, h.land.y + 3.5)); return; }
     const o = h.obj;
@@ -1111,7 +1220,7 @@
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (ms - last) / 1000 || 0), t = ms / 1000; last = ms;
     if (ms - tick > 200) {
-      tick = ms; runGuests(); runTraveler(); runTeam(); payGoal(); renderSheet(); hud();
+      tick = ms; runGuests(); runTraveler(); runCare(); runTeam(); payGoal(); renderSheet(); hud();
       if (levelUps.length && $('modal').hidden) { closeSheet(); showLevelUp(levelUps.shift()); }
     }
     if (V.tx != null) {
