@@ -247,13 +247,21 @@
   }
   const goalCount = (g) => (g.level ? S.level : S.stats[g.stat] || 0);
   const goalDone = (g) => g && goalCount(g) >= (g.level || g.n);
-  function claimGoal() {
+  // A finished goal pays by itself. The goal card cheers for a moment, then shows the next one.
+  let cheer = null; // { coins, until }
+  function payGoal() {
     const g = GOALS[S.goal];
+    if ((cheer && now() < cheer.until) || !$('modal').hidden) return;
+    cheer = null;
+    if (!goalDone(g)) return;
+    const b = $('goal').getBoundingClientRect(), w = toWorld(b.left + 120, b.bottom + 24);
+    cheer = { coins: g.coins, until: now() + 1800 };
+    S.goal++; sound('coin'); earn(g.coins, 3, w); save();
+  }
+  function showGoal() {
+    const g = GOALS[S.goal];
+    if (cheer) return;
     if (!g) { toast('Every goal is done. The town is yours!'); return; }
-    if (goalDone(g)) {
-      const b = $('goal').getBoundingClientRect(), w = toWorld(b.left + 120, b.bottom + 24);
-      S.goal++; sound('coin'); earn(g.coins, 3, w); save(); hud(); return;
-    }
     const at = goalPoint(g);
     if (at && at !== 'build') lookAt(at[0], at[1]);
     else if (at === 'build') openBuild();
@@ -597,10 +605,10 @@
     const a = LEVELS[S.level], b = LEVELS[S.level + 1];
     $('level-fill').style.width = (b ? Math.min(100, (S.xp - a) / (b - a) * 100) : 100) + '%';
     $('level-text').textContent = 'Level ' + S.level + (b ? ', ' + (b - S.xp) + ' experience to the next level' : '');
-    const g = GOALS[S.goal], done = goalDone(g);
-    $('goal').classList.toggle('done', !!done);
-    $('goal-text').textContent = !g ? 'Every goal is done!' : done ? 'Yay! Tap for your reward' : g.text;
-    $('goal-count').innerHTML = !g ? '' : done ? '+' + g.coins + ' coins' : g.level ? '' : g.n > 1 ? Math.min(goalCount(g), g.n) + ' of ' + g.n : '';
+    const g = GOALS[S.goal];
+    $('goal').classList.toggle('done', !!cheer);
+    $('goal-text').textContent = cheer ? 'Yay, you did it!' : g ? g.text : 'Every goal is done!';
+    $('goal-count').textContent = cheer ? '+' + cheer.coins + ' coins' : g && g.n > 1 ? Math.min(goalCount(g), g.n) + ' of ' + g.n : '';
   }
   function after() { save(); hud(); renderSheet(); }
 
@@ -618,14 +626,14 @@
       buy() { startPlacing(id); }, move() { startPlacing(a.type, a); }, sell() { sell(a); }, land() { buyLand(id); },
       sound() { S.sound = !S.sound; after(); sound('pop'); },
       'reset-ask'() { openSheet('reset'); },
-      reset() { S = fresh(); pops = []; bits = []; leaving = []; closeSheet(); home(); after(); welcome(); }
+      reset() { S = fresh(); cheer = null; pops = []; bits = []; leaving = []; closeSheet(); home(); after(); welcome(); }
     }[b.dataset.do] || (() => {}))();
   });
   $('sheet-close').onclick = closeSheet;
   $('basket-btn').onclick = () => openSheet('basket');
   $('build-btn').onclick = openBuild;
   $('menu-btn').onclick = () => openSheet('menu');
-  $('goal').onclick = claimGoal;
+  $('goal').onclick = showGoal;
   $('place-no').onclick = () => { ghost = null; placingBar(); };
   $('place-yes').onclick = place;
 
@@ -791,7 +799,7 @@
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (ms - last) / 1000 || 0), t = ms / 1000; last = ms;
     if (ms - tick > 200) {
-      tick = ms; runGuests(); renderSheet(); hud();
+      tick = ms; runGuests(); payGoal(); renderSheet(); hud();
       if (levelUps.length && $('modal').hidden) { closeSheet(); showLevelUp(levelUps.shift()); }
     }
     if (V.tx != null) {
@@ -886,7 +894,7 @@
     }
     // The arrow for Eun's goal
     const g = GOALS[S.goal];
-    if (g && !goalDone(g) && !sheet && !ghost && $('modal').hidden) {
+    if (g && !cheer && !goalDone(g) && !sheet && !ghost && $('modal').hidden) {
       const at = goalPoint(g);
       if (at && at !== 'build') {
         const y = at[1] - 10 - (still ? 0 : Math.abs(Math.sin(t * 4)) * 12), x = at[0];
