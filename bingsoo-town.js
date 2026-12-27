@@ -1116,19 +1116,6 @@
         '<div class="recipe">' + img('coin') + '<div><b>Wood and rope</b><span class="needs"><span class="' + (S.coins < m.cost ? 'short' : '') + '">' + S.coins + '/' + m.cost + '</span></span></div><span></span></div>' +
         '<div class="row"><button type="button" class="btn btn-go" data-do="raise"' + (canRaise() ? '' : ' disabled') + '>Call the whole town</button></div>';
     },
-    person(who) {
-      const w = mate(who), f = folk(who), h = HEARTS[who], wait = (w.giftAt || 0) > now(), later = w.low ? (w.talkAt || 0) > now() : (w.chatAt || 0) > now();
-      const known = h.talks.slice(0, Math.max(w.talked || 0, w.heardAt == null ? 0 : Math.min(h.talks.length, w.heardAt + 1))).map((t) => t.fact);
-      const facts = h.chats.slice(0, w.chats || 0).concat(known);
-      const tile = (g, name, small, off) => '<button type="button" class="tile' + (knows(w) && h.loves === g ? ' on' : '') + '" data-do="gift" data-id="' + who + ':' + g + '"' + (off || wait ? ' disabled' : '') + '>' + img(g) + name + '<small>' + (knows(w) && h.loves === g ? '♥ ' : '') + small + '</small></button>';
-      return '<div class="head">' + face(w) + '<div><h2 id="sheet-title">' + f.name + '</h2>' + hearts(w) + '<p>' + mood(w) + '</p></div></div>' +
-        '<div class="row">' + (w.low || moreChats(w) ? '<button type="button" class="btn btn-go" data-do="' + (w.low ? 'talk' : 'chat') + '" data-id="' + who + '"' + (later ? ' disabled' : '') + '>' + (later ? (w.low ? 'Needs a little time' : 'Just talked') : w.low ? 'How are you, really?' : 'Sit and chat') + '</button>' : '') +
-        '<button type="button" class="btn btn-pink" data-do="train" data-id="' + who + '">Teach</button></div>' +
-        '<h3>What you know about ' + f.name + '</h3>' + (facts.length ? '<ul class="facts">' + facts.map((t) => '<li>' + t + '</li>').join('') + '</ul>' : '<p>Not much yet. Sit and chat a while.</p>') +
-        '<h3>Give a gift</h3>' + (wait ? '<p>' + f.name + ' is still enjoying the last one.</p>' : '') + '<div class="tiles">' +
-        TREATS.filter((g) => have(g) || (knows(w) && h.loves === g)).map((g) => tile(g, GOODS[g], have(g) + ' in basket', !have(g))).join('') +
-        Object.keys(GIFTS).map((g) => tile(g, GIFTS[g].name, coin(GIFTS[g].cost), S.coins < GIFTS[g].cost)).join('') + '</div>';
-    },
     train(w) {
       return '<div class="head">' + img(w.who) + '<div><h2 id="sheet-title">Teach ' + folk(w.who).name + '</h2><p>Practise for more stars, or show them a different job.</p></div></div>' + jobTiles(openJobs(w.job), w.job);
     },
