@@ -697,9 +697,20 @@
     if (w.pitch) return 'Has something to show you';
     return (w.bond || 0) < 6 ? 'Still getting used to things' : (w.bond < 16 ? 'Doing all right' : 'At home here');
   }
+  // Where along the hearts someone's ideas come. If another helper already had the idea for this job, only the shop one is left.
+  const ideaMarks = (w) => [{ trust: CARE.ideas[0], had: !!w.ideas, skip: w.skipped || (!w.ideas && w.pitch !== 'job' && hasIdea('job:' + w.job)) }, { trust: CARE.ideas[1], had: hasIdea(w.who) }].filter((m) => !m.skip);
+  function ideaHint(w) {
+    const next = ideaMarks(w).find((m) => !m.had), name = folk(w.who).name;
+    if (!next || w.pitch || w.low || w.gone) return '';
+    return '<p class="hint">' + ((w.bond || 0) < next.trust ? 'The next light on the hearts is where ' + name + ' may have a new idea for the shop.'
+      : (w.talked || 0) < HEARTS[w.who].talks.length ? name + ' trusts you enough to share an idea, but has more to get off their chest first. Be there on the next hard day.'
+        : name + ' has an idea brewing. Give it until morning.') + '</p>';
+  }
   const hearts = (w) => {
     const each = CARE.most / 5, n = Math.floor((w.bond || 0) / each), part = ((w.bond || 0) % each) / each * 100;
-    return '<span class="hearts" role="img" aria-label="Friendship ' + n + ' of 5 hearts">' + [0, 1, 2, 3, 4].map((i) => '<i style="--full:' + (i < n ? 100 : i === n ? part : 0) + '%">♥</i>').join('') + '</span>';
+    const marks = ideaMarks(w), had = marks.filter((m) => m.had).length;
+    return '<span class="hearts" role="img" aria-label="Friendship ' + n + ' of 5 hearts. ' + (had ? 'Ideas shared: ' + had + '. ' : '') + (had < marks.length ? 'Ideas still to come: ' + (marks.length - had) : '') + '">' +
+      marks.map((m) => '<span class="mark' + (m.had ? ' had' : '') + '" style="left:' + m.trust / CARE.most * 100 + '%">' + img('idea') + '</span>').join('') + [0, 1, 2, 3, 4].map((i) => '<i style="--full:' + (i < n ? 100 : i === n ? part : 0) + '%">♥</i>').join('') + '</span>';
   };
   const face = (w) => img(w.low || w.gone ? w.who + '_low' : w.who);
   function talkModal(w, title, body, buttons) {
@@ -794,6 +805,7 @@
     if (!w.pitch) return;
     const id = w.pitch === 'job' ? 'job:' + w.job : w.who, name = ideaName(id);
     if (!hasIdea(id)) S.ideas.push(id);
+    if (w.pitch === 'shop' && !w.ideas) w.skipped = true; // never had one for the job
     w.ideas = w.pitch === 'job' ? 1 : 2; w.pitch = null; sound('build'); after(); warm(w);
     openModal('<div class="art">' + img(w.who) + img('heart') + '</div><h2 id="modal-title" class="lesson-title">' + name + '</h2><p>You’d never have thought of it. ' + folk(w.who).name + ' did, by being here every day.</p>' + DONE + 'Thank you, ' + folk(w.who).name + '</button>');
   }
@@ -1139,7 +1151,7 @@
     },
     person(who) {
       const w = mate(who), f = folk(who), h = HEARTS[who], later = (w.talkAt || 0) > now();
-      const top = '<div class="head">' + face(w) + '<div><h2 id="sheet-title">' + f.name + '</h2>' + hearts(w) + '<p>' + mood(w) + '</p></div></div>';
+      const top = '<div class="head">' + face(w) + '<div><h2 id="sheet-title">' + f.name + '</h2>' + hearts(w) + '<p>' + mood(w) + '</p></div></div>' + ideaHint(w);
       if (w.gone) return top + '<p>' + h.hard.hint + '</p>' + (w.gone.home ? '<div class="row"><button type="button" class="btn btn-go" data-do="door" data-id="' + who + '">Go to the door</button></div>' : '<p>Close this and look around town for ' + f.name + '.</p>');
       const known = h.talks.slice(0, Math.max(w.talked || 0, w.heardAt == null ? 0 : Math.min(h.talks.length, w.heardAt + 1))).map((t) => t.fact);
       const facts = h.chats.slice(0, w.chats || 0).concat(known), kind = h.kind.slice(0, w.kind || 0);
