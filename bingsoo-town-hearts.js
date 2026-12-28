@@ -297,3 +297,12 @@ window.TOWN_KNACKS = {
   shop: { name: 'Everything within reach', say: 'I walk round this table four hundred times a day. I moved the beans next to the ice for one morning, just to try it, and I was done before the queue was.' },
   counter: { name: 'A word for each person waiting', say: 'It’s not the waiting that folks mind, it’s being forgotten. If I tell each one “I see you, you’re next but two,” they’ll wait twice as long and smile about it.' }
 };
+
+// Where the evening jar went, told the next morning
+window.TOWN_JAR = [
+  'The jar bought medicine for the widow’s boy. Nobody’s said who it came from.',
+  'The jar is empty this morning. Somebody down by the bridge has a new pair of shoes.',
+  'The old priest took the jar round last night. Three families had hot soup.',
+  'The jar paid for a stranger’s bed at the inn. It rained all night, too.',
+  'Whoever took from the jar left a pressed flower in it.'
+];

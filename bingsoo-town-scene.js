@@ -422,7 +422,7 @@
     junho: ['#3c66aa', '#dcebfa'], eun: ['#e84a8a', '#f7bfd4'], jang: ['#7a2a36', '#4a3a36'],
     auntie: ['#6aa56e', '#f3d9a4'], grandpa: ['#efe4d2', '#d8cbb4'], kid: ['#f6c445', '#e8663d']
   };
-  window.TOWN_FOLK.forEach((p) => { CLOTHES[p.id] = [p.coat, p.legs]; });
+  window.TOWN_FOLK.concat(window.TOWN_HUNGRY).forEach((p) => { CLOTHES[p.id] = [p.coat, p.legs]; });
   // extra: 'bundle' for a traveler on the road, 'apron' for someone who works in town
   function person(c, who, x, y, t, walking, extra) {
     const step = walking ? Math.sin(t * 11) : 0;

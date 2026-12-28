@@ -62,7 +62,13 @@ window.TOWN_FOLK = (() => {
     { id: 'gapdol', name: 'Gapdol', skin: '#e3b88a', dye: '#6b3f22', hair: 'topknot', face: 'stubble', coat: '#c2a24c', legs: '#7a6a5a', hello: 'Is that bingsoo? I mean, is that a job opening?', thanks: 'I won’t eat the bingsoo. I won’t eat ALL the bingsoo.' },
     { id: 'kkeutsun', name: 'Kkeutsun', skin: '#f5d6b4', dye: '#4a3226', hair: 'scarf', cloth: '#5d86c9', coat: '#d98a9c', legs: '#efe4d2', hello: 'Most folks look right past me. Thanks for stopping.', thanks: 'You learned my name. That’s the best part.' }
   ];
-  folk.forEach((p) => { window.TOWN_ART[p.id] = make(p); window.TOWN_ART[p.id + '_low'] = make(p, true); });
+  // Hungry people who come to the window with nothing to pay. They aren't looking for work.
+  window.TOWN_HUNGRY = [
+    { id: 'widow', name: 'A tired mother', skin: '#f0cda6', dye: '#3a2a22', hair: 'bun', coat: '#a7a08f', legs: '#8b8474', lines: ['I haven’t any coins. It’s for my little one, if there’s a bowl to spare.', 'I’m not asking for myself. Could my boy have one?'], thanks: ['She carries it off with both hands, slowly, so none of it spills.', '“He’ll talk about this all winter. Thank you.”'] },
+    { id: 'wanderer', name: 'An old wanderer', skin: '#dcb488', dye: '#cfc9bd', hair: 'messy', face: 'beard', coat: '#8f7f6a', legs: '#a59a86', lines: ['I can’t pay. I can say thank you in four accents, though.', 'It’s been a day or two since I ate. No coins, I’m afraid.'], thanks: ['“Thank you. Thank you. Thank you. And thank you!”', 'He takes off his hat to you, then eats every last bean.'] },
+    { id: 'orphan', name: 'A hungry boy', skin: '#e9c49a', dye: '#2b211d', hair: 'band', cloth: '#9a8f7c', coat: '#b09a72', legs: '#7f7462', lines: ['I don’t have any money. I was only looking.', 'Does it cost a lot? ... Oh. Never mind.'], thanks: ['“A whole one? For ME?”', 'He sits right down in the road and eats it before it can melt.'] }
+  ];
+  folk.concat(window.TOWN_HUNGRY).forEach((p) => { window.TOWN_ART[p.id] = make(p); window.TOWN_ART[p.id + '_low'] = make(p, true); });
   return folk;
 })();
 
