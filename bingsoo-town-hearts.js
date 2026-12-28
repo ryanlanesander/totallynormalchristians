@@ -178,6 +178,28 @@ window.TOWN_HEARTS = {
       ['It’s not small. You have a name, and we know it.', 'Kkeutsun. With two K’s! Thank you. I’m going to stand a bit taller today.'],
       ['You’re being too sensitive.', 'Probably. I’ll go and be less.'],
       ['Which customer? I’ll throw them out!', 'Oh no, please don’t! They were lovely about the ice.']] }
+  },
+  samwol: {
+    loves: 'bowl_injeolmi',
+    chats: ['Samwol was named for the third month, because that’s when you plant.', 'Samwol grew the best soybeans in her valley. One bite of injeolmi bingsoo and she goes quiet.', 'Samwol talks to the seedlings. She’s far more polite to them than to people.'],
+    talks: [
+      { say: 'I shouted at the boy who stepped on the seedlings. He cried. It was four seedlings. I had four HUNDRED rows, once.', fact: 'Samwol lost her whole field to the river in a flood.', replies: [
+        ['Four hundred rows. That’s a lot to lose.', 'Every one of them. ... Nobody’s let me say the number before. I’ll go and find that boy.'],
+        ['You can’t shout at children!', 'I KNOW that! You think I don’t know that?'],
+        ['They’re only plants, they’ll grow back.', 'Some of them do. Some of them end up in the sea.']] },
+      { say: 'I get so angry that my ears ring. Then it’s gone, and everyone’s looking at me, and I’m the only one who’s surprised.', fact: 'Samwol’s temper frightens her as much as anyone.', replies: [
+        ['That sounds scary for you, too. What’s it like just before?', 'Hot. In my hands, first. ... Huh. So I’d have a moment, if I watched my hands.'],
+        ['Just count to ten.', 'I get to three.'],
+        ['Well, people do deserve it sometimes.', 'Don’t hand me that. I’ll use it.']] },
+      { say: 'I heard the river last night, and went out to check on it in my nightclothes. It hadn’t moved. I stood there until it got light.', fact: 'Samwol still gets up at night to check on the river.', replies: [
+        ['Wake me next time. We’ll check on it together.', 'In the middle of the night? You’re as daft as I am. ... All right. I’ll throw a pebble at your window.'],
+        ['It won’t flood again.', 'That’s just what they told us the first time.'],
+        ['You need your sleep for work.', 'I do. You tell the river.']] }
+    ],
+    again: { say: 'The clouds are the wrong colour today. I’ve snapped at three people, and one of them was a scarecrow.', replies: [
+      ['Come and look at the sky with me for a minute.', 'Hm. ... It’s only rain, isn’t it? The useful kind. I’d better go and say sorry to that scarecrow.'],
+      ['Stop worrying about the weather.', 'I’m a farmer. That’s the whole job.'],
+      ['Stay away from people until you’ve calmed down.', 'That’s what I’ve been doing for two years. It doesn’t calm anything down.']] }
   }
 };
 
@@ -281,6 +303,20 @@ window.TOWN_HEARTS = {
       kind: ['You said my name from all the way across the road. I heard it the whole day.', 'I sat up front at the feast. I didn’t wash one dish. It was very hard and very nice.', 'I think I’m getting louder! Is it bothering you? ... No? Good!', 'There’s a girl who sits by the river, and nobody looks at her. I looked. You showed me how.'],
       pray: 'For Kkeutsun, and everyone who feels invisible',
       idea: { effect: 'guests', name: 'Every customer’s name', say: 'I know all their names, you know. Every customer we’ve ever had. What if I stood at the front and said good morning to each one, by name? I think some of them have never had that.' }
+    },
+    samwol: {
+      kind: ['I got hot in the hands today, so I put them in the dirt. It worked! Don’t tell anyone it was that easy.', 'You asked how many rows. Everybody else asked if I was over it.', 'I slept right through the rain. The whole night! I woke up cross that I’d missed it.', 'I planted something that takes three years to fruit. I just thought you ought to know.'],
+      pray: 'For Samwol, and everyone who lost it all in a single night',
+      hard: { missing: true, places: ['bush'], gone: 'There was shouting in the garden before breakfast, and now nobody can find Samwol.', hint: 'She’ll have gone somewhere to be ashamed by herself. Try the bushes by the river.', found: [
+        { say: 'Don’t look at me. I threw a hoe. Not AT anybody. But I threw it, and a little girl in the queue flinched. I can’t go back in there.', replies: [
+          ['You can’t throw things. And you can come back and say sorry. Both are true.', 'Both. ... I keep thinking it’s one or the other. I’ll say it to her first, before I lose my nerve.'],
+          ['It’s fine, nobody minded.', 'I saw her face. Don’t tell me it’s fine.'],
+          ['What is WRONG with you?', 'If I knew that, I’d dig it up.']] },
+        { say: 'I left before I said it this time. That’s something, isn’t it? I just couldn’t work out how to come back in afterwards.', replies: [
+          ['That’s a lot more than something. Coming back is easy: supper’s hot, and your seat’s empty.', 'No speech? No “we need to talk”? ... Is it the good soup? Move over, I’m coming.'],
+          ['You still walked out on us.', 'I did. It was that or the hoe.'],
+          ['Next time just stay calm.', 'Oh, calm! Why did I never think of calm!']] }] },
+      idea: { effect: 'peace', name: 'The rows by the road', say: 'My mother never picked the edges of a field. She left them for whoever was passing, so they could take some with their heads up. Let’s leave ours. It does me good to grow something that isn’t for selling.' }
     }
   };
   Object.keys(more).forEach((who) => Object.assign(window.TOWN_HEARTS[who], more[who]));

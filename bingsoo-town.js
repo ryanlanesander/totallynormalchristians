@@ -89,6 +89,9 @@
     { id: 'grandpa', name: 'A neighbour', lines: ['Something nice and cold, please.'] },
     { id: 'kid', name: 'A neighbour', lines: ['Yay, bingsoo!'] }
   ];
+  // A second gardener has a place once there are this many plots. One quick gardener keeps about 7 going without a pause
+  // (a plot takes 2 visits, one every 2 seconds or so), so by 10 there's real work for two.
+  const TWO_GARDENERS = 10;
   // Helpers. rest: seconds between jobs for 1, 2 and 3 stars. Each finished job costs WAGE coins.
   const TEAM = { level: 2, rest: [0, 8, 4.5, 2], stays: 180, gap: 60, hire: 15, more: 10, shopRooms: 1, houseRooms: 2 };
   // Trust (0 to `most`) grows slowly and can be lost. `trouble` is the chance of a hard day at no trust, less `ease`
@@ -535,7 +538,8 @@
   const rooms = () => TEAM.shopRooms + TEAM.houseRooms * count('house');
   const hirePrice = () => (S.traveler && S.traveler.back ? 0 : TEAM.hire + TEAM.more * S.team.length);
   const hasStation = (job) => job === 'garden' || job === 'counter' || S.objs.some((o) => o.type === job);
-  const openJobs = (keep) => Object.keys(JOBS).filter((j) => hasStation(j) && (j === keep || !S.team.some((w) => w.job === j)));
+  const placeFor = (job) => hasStation(job) && S.team.filter((w) => w.job === job).length < (job === 'garden' && count('plot') >= TWO_GARDENERS ? 2 : 1);
+  const openJobs = (keep) => Object.keys(JOBS).filter((j) => j === keep || placeFor(j));
   const stars = (n) => '<span class="stars" role="img" aria-label="' + n + ' of 3 stars">' + '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i></span>';
   function runTraveler() {
     if (S.level < TEAM.level) return;
@@ -545,12 +549,12 @@
       if (now() < S.nextTraveler || phase() !== 'day') return;
       const home = S.away.find((w) => w.nights >= (w.thrownOut ? CARE.thrownOut : CARE.away));
       if (home) {
-        S.traveler = { who: home.who, back: true, until: 0, learned: S.team.some((w) => w.job === home.job) || !hasStation(home.job) ? null : { job: home.job, stars: home.stars } };
+        S.traveler = { who: home.who, back: true, until: 0, learned: !placeFor(home.job) ? null : { job: home.job, stars: home.stars } };
         travelerX = still ? STOP[0] : 26; toast(folk(home.who).name + ' is back on the road by the river'); save(); return;
       }
-      const free = FOLK.filter((f) => !S.team.some((w) => w.who === f.id) && !S.away.some((w) => w.who === f.id) && f.id !== S.lastTraveler);
+      const free = FOLK.filter((f) => !S.team.some((w) => w.who === f.id) && !S.away.some((w) => w.who === f.id)), others = free.filter((f) => f.id !== S.lastTraveler);
       if (!free.length || !openJobs().length) return;
-      S.traveler = { who: pick(free).id, until: now() + TEAM.stays * 1000, learned: null };
+      S.traveler = { who: pick(others.length ? others : free).id, until: now() + TEAM.stays * 1000, learned: null };
       travelerX = still ? STOP[0] : 26; save(); return;
     }
     const busy = (sheet && sheet.name === 'traveler') || !$('modal').hidden;
@@ -585,7 +589,7 @@
   }
   function hire() {
     const t = S.traveler, cost = hirePrice();
-    if (!t || !t.learned || S.coins < cost || S.team.length >= rooms() || S.team.some((w) => w.job === t.learned.job)) { sound('no'); return; }
+    if (!t || !t.learned || S.coins < cost || S.team.length >= rooms() || !placeFor(t.learned.job)) { sound('no'); return; }
     if (t.back) { comeHome(t); return; }
     S.coins -= cost; S.team.push({ who: t.who, job: t.learned.job, stars: t.learned.stars, nights: 0 });
     S.traveler = null; S.nextTraveler = now() + TEAM.gap * 1000; stat('hire'); mercy('hire'); earn(0, 12);
@@ -847,11 +851,14 @@
     const news = planDay(); if (gave) news.push(pick(window.TOWN_JAR)); Object.keys(at).forEach((k) => delete at[k]); after();
     if (news.length) openModal('<h2 id="modal-title" class="lesson-title">Good morning</h2>' + news.map((n) => '<p class="news">' + n + '</p>').join('') + '<div class="says">' + DONE + 'All right</button></div>');
   }
+  // Two gardeners start from opposite ends, so they don't get in each other's way
+  const gardeners = () => S.team.filter((w) => w.job === 'garden');
+  const rowsOf = (w) => { const all = S.objs.filter((o) => o.type === 'plot'); return gardeners().indexOf(w) % 2 ? all.reverse() : all; };
   const wage = (n) => { S.coins = Math.max(0, S.coins - WAGE * n); };
   function work(w, m, list) {
     const { need, urgent } = list, mostNeeded = (a, b) => (urgent[b] || 0) - (urgent[a] || 0) || need[b] - need[a];
     if (w.job === 'garden') {
-      const plots = S.objs.filter((o) => o.type === 'plot'), full = plots.find(ripe);
+      const plots = rowsOf(w), full = plots.find(ripe);
       if (full) { m.x = full.x; m.y = full.y; wage(1); harvest(full); return true; }
       const bare = plots.find((o) => !o.crop), crop = Object.keys(CROPS).filter((c) => need[c]).sort(mostNeeded)[0];
       if (!bare || !crop || (sheet && sheet.name === 'seeds')) return false; // don't take plots the player is planting
@@ -872,7 +879,7 @@
   }
   const BESIDE = { icehouse: [2.15, 0.5], shaver: [0.35, 2.15], pot: [2.2, 1.6], mortar: [2.15, 1.5], millstone: [2.15, 1.5], counter: [3.4, 3.4] };
   function helperSpot(w) {
-    if (w.job === 'garden') { const m = at[w.who] || {}, o = S.objs.find((k) => k.type === 'plot') || { x: 12, y: 11 }; return [(m.x == null ? o.x : m.x) + 0.98, (m.y == null ? o.y : m.y) + 0.3]; }
+    if (w.job === 'garden') { const m = at[w.who] || {}, o = rowsOf(w)[0] || { x: 12, y: 11 }; return [(m.x == null ? o.x : m.x) + 0.98, (m.y == null ? o.y : m.y) + 0.3]; }
     const o = S.objs.find((k) => k.type === (w.job === 'counter' ? 'shop' : w.job)), b = o.water ? [2.15, -0.5] : BESIDE[w.job];
     return b ? [o.x + b[0], o.y + b[1]] : null; // the bingsoo maker stands in the shop window
   }
@@ -995,6 +1002,7 @@
     }
     const p = centre(o); squash[o.id] = now(); burst(p[0], p[1] - 10, ['#f1d9a6', '#fffdf8', '#b5e08c'], 16); sound('build');
     ghost = null; after(); placingBar();
+    if (type === 'plot' && !moving && count('plot') === TWO_GARDENERS && gardeners().length) toast('The garden has room for a second helper now');
     // Plots usually come in rows, so offer the next one straight away.
     const i = item(type);
     if (type === 'plot' && !moving && count('plot') < i.max && S.coins >= priceOf(i)) {

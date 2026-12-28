@@ -60,7 +60,8 @@ window.TOWN_FOLK = (() => {
     { id: 'chilbok', name: 'Chilbok', skin: '#d9a878', dye: '#3a2a22', hair: 'band', cloth: '#f6c445', coat: '#a86b4c', legs: '#6f7f8f', hello: 'Everything I own is in this bundle. It’s mostly socks.', thanks: 'A shelf! For my socks!' },
     { id: 'okbun', name: 'Okbun', skin: '#f0cda6', dye: '#8d8478', hair: 'bun', coat: '#6f9c8c', legs: '#d8b9a0', hello: 'I lost my house, but I didn’t lose my elbow grease.', thanks: 'You won’t be sorry. Now, where’s the broom?' },
     { id: 'gapdol', name: 'Gapdol', skin: '#e3b88a', dye: '#6b3f22', hair: 'topknot', face: 'stubble', coat: '#c2a24c', legs: '#7a6a5a', hello: 'Is that bingsoo? I mean, is that a job opening?', thanks: 'I won’t eat the bingsoo. I won’t eat ALL the bingsoo.' },
-    { id: 'kkeutsun', name: 'Kkeutsun', skin: '#f5d6b4', dye: '#4a3226', hair: 'scarf', cloth: '#5d86c9', coat: '#d98a9c', legs: '#efe4d2', hello: 'Most folks look right past me. Thanks for stopping.', thanks: 'You learned my name. That’s the best part.' }
+    { id: 'kkeutsun', name: 'Kkeutsun', skin: '#f5d6b4', dye: '#4a3226', hair: 'scarf', cloth: '#5d86c9', coat: '#d98a9c', legs: '#efe4d2', hello: 'Most folks look right past me. Thanks for stopping.', thanks: 'You learned my name. That’s the best part.' },
+    { id: 'samwol', name: 'Samwol', skin: '#dcae80', dye: '#2f2622', hair: 'bun', coat: '#6d8f5a', legs: '#b99a72', hello: 'I had a field once. The river has it now. Is that soil I can smell?', thanks: 'Good dirt, this. I’ll look after it. You’ll have to look after me a bit, too.' }
   ];
   // Hungry people who come to the window with nothing to pay. They aren't looking for work.
   window.TOWN_HUNGRY = [
