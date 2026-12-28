@@ -5,7 +5,7 @@
   'use strict';
   const { P, HW, HH, pic, label, bubble, INK } = window.TOWN_SCENE;
   const Scene = window.TOWN_SCENE;
-  const Lesson = window.TOWN_LESSON, JOBS = Lesson.JOBS, FOLK = window.TOWN_FOLK, HUNGRY = window.TOWN_HUNGRY, HEARTS = window.TOWN_HEARTS, KNACKS = window.TOWN_KNACKS;
+  const Lesson = window.TOWN_LESSON, JOBS = Lesson.JOBS, FOLK = window.TOWN_FOLK, HUNGRY = window.TOWN_HUNGRY, HEARTS = window.TOWN_HEARTS, KNACKS = window.TOWN_KNACKS, STORIES = window.TOWN_STORIES, QUIET = window.TOWN_QUIET;
   const $ = (id) => document.getElementById(id);
   const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -98,7 +98,7 @@
   // for each point, but never under `least`. `slow` is how much longer jobs take: normally, while they're low, and
   // after they've been heard but not yet encouraged. New ideas come at `ideas` points, and only once every talk is done.
   const CARE = { most: 30, ideas: [14, 26], trouble: 0.55, ease: 0.016, least: 0.08, slow: [1, 2.5, 1.5], shaky: 0.35, rest: 45,
-    points: { heard: 0.5, right: 2, wrong: -1, ignored: -1, lost: -2, chat: 0.5, gift: 0.25, favorite: 0.5, back: 3 }, away: 3, thrownOut: 6 };
+    points: { heard: 0.5, right: 2, wrong: -1, ignored: -1, lost: -2, chat: 0.5, deeper: 0.75, gift: 0.25, favorite: 0.5, back: 3 }, again: 10, away: 3, thrownOut: 6 };
   // How merciful the player has been, in S.mercy. It's never shown, so that giving isn't done for a score. Each act adds
   // or takes away points, and it fades a little every morning, so it follows habits and not just hours played.
   const MERCY = { most: 80, fade: 0.95, hire: 1, chat: 0.25, gift: 0.25, favorite: 0.5, kind: 1, harsh: -0.5, found: 2, unsought: -1, bowl: 1.5, jar: 30, jarMost: 3, openDoor: 4, thrownOut: -4, home: 4 };
@@ -649,6 +649,7 @@
   // On a helper: low (1 = having a hard time, 2 = heard but not encouraged yet), lowAt (when today it will start),
   // gone ({ home, spot } while missing), stole (coins they took and haven't owned up to), talked (hard talks finished),
   // heardAt (the talk they've opened up about), chats (lighter things shared), kind (nice things they've said to you),
+  // story (how much of their everyday story they've told), quiet (days spent together after it), gave (gift -> the night it was given),
   // bond (trust), nights (since they came), pitch ('job' or 'shop' when they have an idea to tell you), and the times
   // talkAt, and the days' marks chatted and gifted. People who were let go are in S.away, with nights since they left.
   const mate = (who) => S.team.find((w) => w.who === who);
@@ -662,6 +663,10 @@
   }
   const talkOf = (w) => HEARTS[w.who].talks[w.talked || 0] || HEARTS[w.who].again;
   const canTalk = (w) => (w.low || w.gone) && now() >= (w.talkAt || 0);
+  const storyOf = (w) => STORIES[w.who].talks[w.story || 0];
+  // A gift only builds trust if they haven't had the same one in the last `again` days; talking is what lasts
+  const given = (w) => w.gave || (w.favorite ? { [HEARTS[w.who].loves]: 0 } : {});
+  const newGift = (w, g) => given(w)[g] == null || (w.nights || 0) - given(w)[g] >= CARE.again;
   const moreChats = (w) => (w.chats || 0) < HEARTS[w.who].chats.length;
   const knows = (w) => (w.chats || 0) > 1 || w.favorite; // the second chat gives away their favorite gift
   const calm = () => $('modal').hidden && !ghost && !(sheet && sheet.name === 'seeds');
@@ -721,7 +726,7 @@
   const gained = (text) => '<p class="gained">' + img('heart') + text + '</p>';
   const DONE = '<button type="button" class="btn btn-go" data-do="modal-close">';
   // The replies, in a mixed order, so the kindest isn't always in the same place
-  const choices = (w, act, replies) => [0, 1, 2].sort(() => Math.random() - 0.5).map((i) => '<button type="button" class="btn" data-do="' + act + '" data-id="' + w.who + ':' + i + '">' + replies[i][0] + '</button>').join('');
+  const choices = (w, act, replies) => replies.map((r, i) => i).sort(() => Math.random() - 0.5).map((i) => '<button type="button" class="btn" data-do="' + act + '" data-id="' + w.who + ':' + i + '">' + replies[i][0] + '</button>').join('');
   // The next nice thing they've been wanting to say, kept on their page
   function kindWord(w) {
     const line = HEARTS[w.who].kind[w.kind || 0]; if (!line) return '';
@@ -774,27 +779,36 @@
   function comeHome(t) {
     const w = S.away.find((k) => k.who === t.who), name = folk(w.who).name, back = w.took || 0;
     S.away = S.away.filter((k) => k !== w); S.coins += back;
-    Object.assign(w, { job: t.learned.job, stars: t.learned.stars, nights: 0, took: 0, penitent: true, talkAt: 0 }); befriend(w, 'back'); mercy('home'); S.team.push(w);
+    Object.assign(w, { job: t.learned.job, stars: t.learned.stars, nights: 0, took: 0, penitent: true, talkAt: 0, gave: {} }); befriend(w, 'back'); mercy('home'); S.team.push(w);
     S.traveler = null; S.nextTraveler = now() + TEAM.gap * 1000;
     const more = kindWord(w); closeSheet(); sound('build'); after();
     openModal('<div class="art">' + img(w.who) + img('eun') + '</div><h2 id="modal-title">Welcome home, ' + name + '!</h2><p>The old room’s just as it was. Eun will look after the coin box from now on, and everyone’s easier with that, ' + name + ' most of all.</p>' + more + DONE + 'Supper’s ready</button>');
   }
+  // Once a day: first the few things they share about themselves, then their story, a bit at a time, then just good company
   function chat(w) {
-    if (w.low || w.gone || !moreChats(w) || w.chatted) { sound('no'); return; }
-    const line = HEARTS[w.who].chats[w.chats || 0];
-    w.chats = (w.chats || 0) + 1; w.chatted = true; befriend(w, 'chat'); mercy('chat'); sound('pop'); after();
-    talkModal(w, 'You sat down with ' + folk(w.who).name, '<p>' + line + '</p>', DONE + 'Good talk</button>');
+    if (w.low || w.gone || w.chatted) { sound('no'); return; }
+    const name = folk(w.who).name, t = storyOf(w), title = 'You sat down with ' + name; sound('pop');
+    if (moreChats(w)) { const line = HEARTS[w.who].chats[w.chats || 0]; w.chats = (w.chats || 0) + 1; sat(w, 'chat'); talkModal(w, title, '<p>' + line + '</p>', DONE + 'Good talk</button>'); return; }
+    if (t) { talkModal(w, title, says(t[0]), choices(w, 'answer', t.slice(1))); return; }
+    const n = w.quiet || 0; w.quiet = n + 1; sat(w, 'chat');
+    talkModal(w, title, '<p>' + QUIET[(n + FOLK.findIndex((f) => f.id === w.who)) % QUIET.length].replace(/{name}/g, name) + '</p>', DONE + 'Good company</button>');
+  }
+  function sat(w, how) { w.chatted = true; befriend(w, how); mercy('chat'); after(); warm(w); }
+  function answerChat(w, i) {
+    const t = storyOf(w); if (!t || w.chatted) return;
+    w.story = (w.story || 0) + 1; sat(w, i ? 'chat' : 'deeper'); sound('level');
+    talkModal(w, folk(w.who).name, says(t[i + 1][1]), DONE + (storyOf(w) ? 'Tell me more tomorrow' : 'I’m so glad you told me') + '</button>');
   }
   function gift(w, g) {
-    const bought = GIFTS[g], name = folk(w.who).name, best = HEARTS[w.who].loves === g, knew = knows(w);
+    const bought = GIFTS[g], name = folk(w.who).name, best = HEARTS[w.who].loves === g, knew = knows(w), counts = newGift(w, g);
     if (w.gifted || w.gone || w.stole || (bought ? S.coins < bought.cost : !have(g))) { sound('no'); return; }
     if (bought) S.coins -= bought.cost; else S.goods[g]--;
-    w.gifted = true; befriend(w, best ? 'favorite' : 'gift'); mercy(best ? 'favorite' : 'gift');
+    w.gifted = true; if (counts) { befriend(w, best ? 'favorite' : 'gift'); mercy(best ? 'favorite' : 'gift'); w.gave = Object.assign({}, given(w), { [g]: w.nights || 0 }); }
     if (best) w.favorite = true;
     const was = w.low; if (was) w.low = 2;
     sound('level'); after(); warm(w);
-    openModal('<div class="art">' + img(w.who) + img(g) + '</div><h2 id="modal-title" class="lesson-title">' + (best ? name + ' loves it!' : name + ' says thank you') + '</h2>' +
-      '<p>' + (best ? knew ? 'You remembered. That means more than the gift.' : 'How did you know? It’s ' + name + '’s favorite.' : 'It’s nice to be thought of.') + (was ? ' It doesn’t fix things, but it’s easier to talk now.' : '') + '</p>' + DONE + 'You’re welcome</button>');
+    openModal('<div class="art">' + img(w.who) + img(g) + '</div><h2 id="modal-title" class="lesson-title">' + (best && counts ? name + ' loves it!' : name + ' says thank you') + '</h2>' +
+      '<p>' + (!counts ? 'It’s kind of you, though ' + name + ' still has the last one. Your company would mean more.' : best ? knew ? 'You remembered. That means more than the gift.' : 'How did you know? It’s ' + name + '’s favorite.' : 'It’s nice to be thought of.') + (was ? ' It doesn’t fix things, but it’s easier to talk now.' : '') + '</p>' + DONE + 'You’re welcome</button>');
   }
   function warm(w) { const m = at[w.who], p = m && m.px != null ? P(m.px, m.py) : null; if (p) { burst(p[0], p[1] - 50, ['#ff6b8f', '#ffd1dc', '#fffdf8'], 16); popText(p[0], p[1] - 70, '', 'heart'); } }
   // Ideas from people who trust you: a better way to do their job first, and one day something new for the shop
@@ -1144,7 +1158,7 @@
     team() {
       const first = (w) => (w.gone || w.low ? 2 : w.pitch ? 1 : 0);
       return '<h2 id="sheet-title">Your helpers</h2><p>Each one earns ' + WAGE + ' coin for every job. Rooms: ' + S.team.length + ' of ' + rooms() + ' taken.</p>' + S.team.slice().sort((a, b) => first(b) - first(a)).map((w) =>
-        '<div class="recipe">' + face(w) + '<div><b>' + folk(w.who).name + '</b>' + JOBS[w.job].name + '<span class="needs">' + stars(w.stars) + hearts(w) + '</span>' + (first(w) ? '<small class="mood">' + mood(w) + '</small>' : '') + '</div><button type="button" class="btn ' + (first(w) ? 'btn-go' : 'btn-pink') + '" data-do="visit" data-id="' + w.who + '" aria-label="Visit ' + folk(w.who).name + '">Visit</button></div>').join('') +
+        '<div class="recipe">' + face(w) + '<div><b>' + folk(w.who).name + '</b>' + JOBS[w.job].name + '<span class="needs">' + stars(w.stars) + hearts(w) + '</span>' + (first(w) ? '<small class="mood">' + mood(w) + '</small>' : w.chatted ? '' : '<small class="mood">Free for a chat</small>') + '</div><button type="button" class="btn ' + (first(w) ? 'btn-go' : 'btn-pink') + '" data-do="visit" data-id="' + w.who + '" aria-label="Visit ' + folk(w.who).name + '">Visit</button></div>').join('') +
         S.away.map((w) => '<div class="recipe">' + img(w.who + '_low') + '<div><b>' + folk(w.who).name + '</b>Had to go, and the door is open</div><span></span></div>').join('') +
         (S.ideas.length ? '<h3>Ideas they brought to the shop</h3><ul class="facts">' + S.ideas.map((id) => '<li>' + ideaName(id) + '</li>').join('') + '</ul>' : '') +
         (S.team.length >= rooms() ? '<p style="margin-top:12px">Build a neighbour’s house to make room for two more.</p>' : '');
@@ -1154,14 +1168,14 @@
       const top = '<div class="head">' + face(w) + '<div><h2 id="sheet-title">' + f.name + '</h2>' + hearts(w) + '<p>' + mood(w) + '</p></div></div>' + ideaHint(w);
       if (w.gone) return top + '<p>' + h.hard.hint + '</p>' + (w.gone.home ? '<div class="row"><button type="button" class="btn btn-go" data-do="door" data-id="' + who + '">Go to the door</button></div>' : '<p>Close this and look around town for ' + f.name + '.</p>');
       const known = h.talks.slice(0, Math.max(w.talked || 0, w.heardAt == null ? 0 : Math.min(h.talks.length, w.heardAt + 1))).map((t) => t.fact);
-      const facts = h.chats.slice(0, w.chats || 0).concat(known), kind = h.kind.slice(0, w.kind || 0);
-      const act = w.low ? ['talk', later ? 'Needs a little time' : w.stole ? 'Is there something you want to tell me?' : 'How are you, really?', later] : w.pitch ? ['pitch', 'What is it?', false] : moreChats(w) ? ['chat', w.chatted ? 'You talked today' : 'Sit and chat', w.chatted] : null;
-      const tile = (g, name, small, off) => '<button type="button" class="tile' + (knows(w) && h.loves === g ? ' on' : '') + '" data-do="gift" data-id="' + who + ':' + g + '"' + (off || w.gifted || w.stole ? ' disabled' : '') + '>' + img(g) + name + '<small>' + (knows(w) && h.loves === g ? '♥ ' : '') + small + '</small></button>';
-      return top + '<div class="row">' + (act ? '<button type="button" class="btn btn-go" data-do="' + act[0] + '" data-id="' + who + '"' + (act[2] ? ' disabled' : '') + '>' + act[1] + '</button>' : '') +
+      const facts = h.chats.slice(0, w.chats || 0).concat(known, storyOf(w) ? [] : STORIES[who].after), kind = h.kind.slice(0, w.kind || 0);
+      const act = w.low ? ['talk', later ? 'Needs a little time' : w.stole ? 'Is there something you want to tell me?' : 'How are you, really?', later] : w.pitch ? ['pitch', 'What is it?', false] : ['chat', w.chatted ? 'You talked today' : 'Sit and chat', w.chatted];
+      const tile = (g, name, small, off) => '<button type="button" class="tile' + (knows(w) && h.loves === g ? ' on' : '') + '" data-do="gift" data-id="' + who + ':' + g + '"' + (off || w.gifted || w.stole ? ' disabled' : '') + '>' + img(g) + name + '<small>' + (knows(w) && h.loves === g ? '♥ ' : '') + (newGift(w, g) ? small : 'Given lately') + '</small></button>';
+      return top + '<div class="row">' + '<button type="button" class="btn btn-go" data-do="' + act[0] + '" data-id="' + who + '"' + (act[2] ? ' disabled' : '') + '>' + act[1] + '</button>' +
         '<button type="button" class="btn btn-pink" data-do="train" data-id="' + who + '">Teach</button></div>' +
         (kind.length ? '<h3>Kind things ' + f.name + ' has said to you</h3><ul class="facts kind">' + kind.map((t) => '<li>' + quote(t) + '</li>').join('') + '</ul>' : '') +
         '<h3>What you know about ' + f.name + '</h3>' + (facts.length ? '<ul class="facts">' + facts.map((t) => '<li>' + t + '</li>').join('') + '</ul>' : '<p>Not much yet. Trust takes time.</p>') +
-        '<h3>Give a gift</h3>' + (w.gifted ? '<p>You gave ' + f.name + ' something today.</p>' : '') + '<div class="tiles">' +
+        '<h3>Give a gift</h3>' + (w.gifted ? '<p>You gave ' + f.name + ' something today.</p>' : '<p>A gift is a nice surprise now and then. Talking is what brings you closer.</p>') + '<div class="tiles">' +
         TREATS.filter((g) => have(g) || (knows(w) && h.loves === g)).map((g) => tile(g, GOODS[g], have(g) + ' in basket', !have(g))).join('') +
         Object.keys(GIFTS).map((g) => tile(g, GIFTS[g].name, coin(GIFTS[g].cost), S.coins < GIFTS[g].cost)).join('') + '</div>';
     },
@@ -1252,7 +1266,7 @@
       serve() { serve(a); }, away() { sendAway(a); },
       'go-shop'() { const o = S.objs.find((k) => k.type === 'shop'); openSheet('kitchen', o, centre(o)); },
       teach() { teach(id, sheet.name === 'train' ? a : null); }, again() { teach(id, null); }, train() { openSheet('train', mate(id)); },
-      visit() { visit(mate(id)); }, talk() { talk(mate(id)); }, chat() { chat(mate(id)); },
+      visit() { visit(mate(id)); }, talk() { talk(mate(id)); }, chat() { chat(mate(id)); }, answer() { const [who, i] = id.split(':'); answerChat(mate(who), +i); },
       door() { const h = hideout(mate(id)); closeSheet(); lookAt(h[0], h[1] - h[2]); }, found() { const [who, i] = id.split(':'); foundReply(mate(who), +i); }, judge() { const [who, i] = id.split(':'); judge(mate(who), +i); },
       pitch() { pitch(mate(id)); }, 'try-idea'() { tryIdea(mate(id)); }, intend() { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); sound('pop'); }, pray,
       jar() { const on = b.getAttribute('aria-pressed') !== 'true'; $('modal-card').querySelectorAll('[data-do=jar]').forEach((k) => { const yes = on && k === b; k.setAttribute('aria-pressed', yes); k.classList.toggle('on', yes); }); sound('pop'); },
