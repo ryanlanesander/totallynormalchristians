@@ -1051,7 +1051,7 @@
 
   // ---------- Panels ----------
   let sheet = null, sheetSig = '';
-  const img = (id, alt) => '<img src="' + Scene.uri(id) + '" alt="' + (alt || '') + '">';
+  const img = (id, alt) => '<img src="' + Scene.uri(id) + '" alt="' + (alt || '') + '" data-art="' + id + '">';
   const coin = (n) => '<span class="cost">' + img('coin', 'coins') + n + '</span>';
   const thumb = (type) => '<canvas data-thumb="' + type + '" width="132" height="132"></canvas>';
   const time = (s) => (s < 60 ? s + ' sec' : Math.round(s / 60) + ' min');
@@ -1455,12 +1455,11 @@
     }
     if (o.type === 'mortar') { // the mallet
       const k = job && !still ? Math.abs(Math.sin(t * 5)) : 0.75, x = p[0] - 2, y = p[1] - 42 - k * 26;
-      Scene.line(c, [[x, y], [x - 46, y - 12]], 9, INK); Scene.line(c, [[x, y], [x - 46, y - 12]], 4.5, '#d99a4e');
-      Scene.rrect(c, x - 11, y - 15, 22, 24, 5, '#b57a45', 2.5);
+      Scene.patch(c, 'mallet', 80, 52, 58, 30, x, y, (m) => { Scene.line(m, [[0, 0], [-46, -12]], 9, INK); Scene.line(m, [[0, 0], [-46, -12]], 5.5, '#d99a4e'); Scene.rrect(m, -11, -15, 22, 24, 5, '#b57a45', 2.5); });
     }
   }
   function ring(c, x, y, f) {
-    c.beginPath(); c.arc(x, y, 13, 0, 7); c.fillStyle = '#fffdf8'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+    Scene.patch(c, 'ring', 36, 38, 18, 18, x, y, (k) => Scene.oval(k, 0, 0, 13.5, 13.5, '#fffdf8', 2.4));
     c.beginPath(); c.moveTo(x, y); c.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); c.closePath(); c.fillStyle = '#e84a8a'; c.fill();
   }
 
@@ -1504,7 +1503,7 @@
       if (S.land.includes(r.id)) return;
       const p = P(r.x + 3.5, r.y + 3.5), low = S.level < r.level;
       Scene.line(c, [[p[0], p[1]], [p[0], p[1] - 30]], 8); Scene.line(c, [[p[0], p[1]], [p[0], p[1] - 30]], 4, '#8f5a34');
-      Scene.rrect(c, p[0] - 50, p[1] - 66, 100, 38, 9, low ? '#e9e2d6' : '#fffdf8', 3.5);
+      Scene.patch(c, 'sign-' + low, 112, 50, 56, 72, p[0], p[1], (k) => Scene.rrect(k, -50, -66, 100, 38, 9, low ? '#e9e2d6' : '#fffdf8', 3.5));
       if (low) label2(c, 'Level ' + r.level, p[0], p[1] - 46, 17);
       else { pic(c, 'coin', p[0] - 24, p[1] - 47, 26); label2(c, r.cost, p[0] + 14, p[1] - 46, 19); }
     });
@@ -1519,7 +1518,7 @@
       const m = WATERMILL, p = P(m.x + 1, m.y + 1);
       [[0, 0], [2, 0], [0, 2], [2, 2]].forEach(([a, b]) => { const q = P(m.x + a, m.y + b); Scene.line(c, [q, [q[0], q[1] - 20]], 9); Scene.line(c, [q, [q[0], q[1] - 20]], 5, '#b57a45'); });
       Scene.line(c, [[p[0], p[1] + 6], [p[0], p[1] - 26]], 8); Scene.line(c, [[p[0], p[1] + 6], [p[0], p[1] - 26]], 4, '#8f5a34');
-      Scene.rrect(c, p[0] - 40, p[1] - 74, 80, 50, 9, '#fffdf8', 3.5); Scene.wheel(c, p[0], p[1] - 49, 15, still ? 0.2 : t * 0.8);
+      Scene.patch(c, 'sign-mill', 92, 62, 46, 80, p[0], p[1], (k) => Scene.rrect(k, -40, -74, 80, 50, 9, '#fffdf8', 3.5)); Scene.wheel(c, p[0], p[1] - 49, 15, still ? 0.2 : t * 0.8);
     }
     if (ghost) {
       const s = sizeOf(ghost.type), ok = fits(ghost.type, ghost.x, ghost.y, ghost.moving);
@@ -1585,8 +1584,7 @@
     const p = P(b[0], b[1]), i = BUSHES.indexOf(b), w = S.team.find((k) => k.gone && !k.gone.home && k.gone.spot === i);
     const shake = w && !still ? Math.sin(t * (w.who === 'chilbok' ? 26 : 3)) * 1.6 : 0;
     if (w) Scene.person(c, w.who, p[0] + 4, p[1] + 4, 0, false);
-    [[-24, -9, 19], [23, -9, 18], [0, -14, 23]].forEach((k) => Scene.oval(c, p[0] + k[0] + shake, p[1] + k[1], k[2], k[2] * 0.82, '#5aa24a', 2.6));
-    [[-28, -16], [-4, -24], [20, -16]].forEach((k) => Scene.line(c, [[p[0] + k[0] + shake, p[1] + k[1]], [p[0] + k[0] + 7 + shake, p[1] + k[1] - 3]], 2.6, '#8fce78'));
+    Scene.bush(c, p[0] + shake, p[1]);
   }
   function drawMissing(c, t) {
     S.team.filter((w) => w.gone).forEach((w) => {
@@ -1627,7 +1625,7 @@
       const at = goalPoint(g);
       if (at && at !== 'build') {
         const y = at[1] - 10 - (still ? 0 : Math.abs(Math.sin(t * 4)) * 12), x = at[0];
-        Scene.poly(c, [[x, y], [x - 17, y - 20], [x - 7, y - 20], [x - 7, y - 42], [x + 7, y - 42], [x + 7, y - 20], [x + 17, y - 20]], '#ffde59', 3.5);
+        Scene.patch(c, 'arrow', 46, 56, 23, 48, x, y, (k) => Scene.poly(k, [[0, 0], [-17, -20], [-7, -20], [-7, -42], [7, -42], [7, -20], [17, -20]], '#ffde59', 3.5));
       }
     }
   }
@@ -1646,7 +1644,11 @@
     openModal('<div class="art">' + img('junho') + img('bowl_redbean') + img('eun') + '</div><h2 id="modal-title">Rosy Bingsoo Town</h2>' +
       '<p>Grow the toppings, shave the ice, serve the neighbours, and build a little town around the shop.</p><button type="button" class="btn btn-go" data-do="modal-close">Open the shop</button>');
   }
-  document.querySelectorAll('[data-pic]').forEach((e) => { if (e.tagName === 'IMG') e.src = Scene.uri(e.dataset.pic); else e.style.backgroundImage = 'url("' + Scene.uri(e.dataset.pic).replace(/'/g, '%27') + '")'; });
+  function hang() {
+    document.querySelectorAll('[data-pic]').forEach((e) => { if (e.tagName === 'IMG') e.src = Scene.uri(e.dataset.pic); else e.style.backgroundImage = 'url("' + Scene.uri(e.dataset.pic).replace(/'/g, '%27') + '")'; });
+    document.querySelectorAll('img[data-art]').forEach((e) => { e.src = Scene.uri(e.dataset.art); });
+  }
+  hang(); Scene.dressed.then(hang); // again once the felt is ready
   window.addEventListener('resize', resize);
   resize(); home(); hud();
   if (Cloud.on) {

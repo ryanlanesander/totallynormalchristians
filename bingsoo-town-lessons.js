@@ -152,7 +152,8 @@
     if (L.job === 'raise') { drawRaise(c); return; }
     c.fillStyle = L.kind === 'ripe' ? '#b5e08c' : '#fbe3ea'; c.fillRect(0, 0, W, H);
     c.fillStyle = L.kind === 'ripe' ? '#a3d47a' : '#f1d9a6'; c.fillRect(0, 186, W, H - 186);
-    ({ tap: drawTap, turn: drawTurn, order: drawOrder, ripe: drawRipe })[L.kind](c);
+    Scene.sew(L.dpr, () => ({ tap: drawTap, turn: drawTurn, order: drawOrder, ripe: drawRipe })[L.kind](c));
+    Scene.weave(c, 0, 0, W, H);
     // The traveler watches from the left and hops when it clicks
     const hop = still ? 0 : Math.abs(Math.sin(L.hop * 10)) * 14;
     c.save(); c.translate(48, 218 - hop); c.scale(1.35, 1.35); Scene.person(c, L.who, 0, 0, L.t, false); c.restore();
@@ -166,7 +167,7 @@
   function drawRaise(c) {
     const pull = Math.max(0, L.hit || 0) / 0.35; L.up = (L.up || 0) + (L.good / 4 - (L.up || 0)) * 0.12;
     c.fillStyle = '#d8f0fb'; c.fillRect(0, 0, W, H);
-    c.fillStyle = '#6cb6e0'; c.fillRect(170, 196, 170, 40); c.fillStyle = '#b5e08c'; c.fillRect(0, 186, 186, 50); line(c, [[0, 186], [186, 186], [186, 236]], 3);
+    c.fillStyle = '#6cb6e0'; c.fillRect(170, 196, 170, 40); c.fillStyle = '#b5e08c'; c.fillRect(0, 186, 186, 50); line(c, [[0, 186], [186, 186], [186, 236]], 3); Scene.weave(c, 0, 0, W, H);
     // The posts, and the wheel coming up between them
     const wy = 232 - L.up * 92, x = 262;
     [x - 62, x + 62].forEach((q) => { line(c, [[q, 230], [q, 66]], 12); line(c, [[q, 230], [q, 66]], 7, '#94602f'); });

@@ -26,6 +26,7 @@ A game on its own page, `/bingsoo-town`: grow crops, turn them into toppings, bu
 - Trust grows mostly by talking, once a day with each helper (`chat`): a few facts first, then a story that carries on from day to day (`TOWN_STORIES` in `bingsoo-town-hearts.js`), then quiet time together (`TOWN_QUIET`). A repeated gift adds nothing until `CARE.again` days have passed.
 - Little lights over a helper's hearts mark where their ideas come (`ideaMarks`, from `CARE.ideas`), and light up once the idea has been shared.
 - The mullebanga (water mill, `WATERMILL` in `bingsoo-town.js`) replaces the millstone: feed the builders, raise the wheel together in a mini game, and it grinds 3 times faster from the river. Prioritizing a builder food (`S.first`) makes helpers produce it first and stops them serving or cooking with it; the player can still use it by hand. Crates on Jang's cart have the same button (`first` on the crate).
+- `bingsoo-town-felt.js`: the felt look. Drawings stay flat with dark outlines in the source; this recolours the outlines, adds shadows, stitches, fibres and fuzzy edges when they are turned into sprites. Anything drawn often should go through `patch` in `bingsoo-town-scene.js`, so it's sewn once and stamped after that.
 - `bingsoo-town-scene.js`: everything drawn on the canvas (buildings, people, ground).
 - `bingsoo-town-art.js`: the small drawings. Portraits, toppings and bowls are copied from `index.html`, so change them in both places.
 - `bingsoo-town.html` and `bingsoo-town.css`: the page, buttons and panels.
