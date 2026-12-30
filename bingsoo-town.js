@@ -5,7 +5,7 @@
   'use strict';
   const { P, HW, HH, pic, label, bubble } = window.TOWN_SCENE;
   const Scene = window.TOWN_SCENE;
-  const Lesson = window.TOWN_LESSON, JOBS = Lesson.JOBS, FOLK = window.TOWN_FOLK, HUNGRY = window.TOWN_HUNGRY, HEARTS = window.TOWN_HEARTS, KNACKS = window.TOWN_KNACKS, STORIES = window.TOWN_STORIES, QUIET = window.TOWN_QUIET;
+  const Lesson = window.TOWN_LESSON, JOBS = Lesson.JOBS, FOLK = window.TOWN_FOLK, HUNGRY = window.TOWN_HUNGRY, HEARTS = window.TOWN_HEARTS, KNACKS = window.TOWN_KNACKS, STORIES = window.TOWN_STORIES, QUIET = window.TOWN_QUIET, GIFTED = window.TOWN_GIFTS, GIFT_OF = window.TOWN_GIFT_OF, PALS = window.TOWN_PALS, ROAD = window.TOWN_ROAD;
   const $ = (id) => document.getElementById(id);
   const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -104,6 +104,18 @@
   const MERCY = { most: 80, fade: 0.95, hire: 1, chat: 0.25, gift: 0.25, favorite: 0.5, kind: 1, harsh: -0.5, found: 2, unsought: -1, bowl: 1.5, jar: 30, jarMost: 3, openDoor: 4, thrownOut: -4, home: 4 };
   // A theft takes a share of the coins, from `least` up to `most` once mercy reaches `full`. The first is never over `first`.
   const THEFT = { from: 40, least: 0.02, most: 0.2, full: 60, first: 0.03 };
+  // Helpers and each other. near: how many tiles apart still counts as working side by side (whoever has nobody that close
+  // gets the nearest person). A pair grows closer by `day` for each day spent near, and `match` more if one's gift helps
+  // the other's struggle; their scenes come at `scenes`. The rest is listed by how close they are (0, 1, 2): quicker work
+  // for each neighbour, never more than `most`, and how likely a hard day is with the right friend near.
+  const SIDE = { near: 3.6, day: 1, match: 0.5, scenes: [2, 8], quicker: [0.04, 0.09, 0.15], most: 0.3, softer: [0.75, 0.6, 0.45], sits: 0.12 };
+  // Leaving. Nobody thinks of going before `days` in town, or within `gap` days of the last one. `odds` a morning, more for
+  // each point of `strain` (a helper's hard days nobody helped with). They take `think` days over it. Then `go` is the
+  // chance they leave: if nobody asked, or if somebody did. It's never nothing, however well they were cared for.
+  const LEAVE = { days: 8, stay: 5, gap: 4, team: 3, odds: 0.06, strain: 0.05, most: 0.45, think: 2, go: [0.8, 0.45], friend: 0.7, trust: 0.8 };
+  // Coming back: the chance each morning, once they've been gone a few days. After `gone` days they've settled somewhere
+  // else for good, though never more than `far` people at once, so the town can't empty out.
+  const BACK = { open: 0.2, thrownOut: 0.1, cared: 0.15, uncared: 0.07, gone: 12, far: 3, send: { base: 0.2, day: 0.04, gift: 0.25, close: 0.12, again: 0.08, thrownOut: -0.1, most: 0.85 } };
   const JAR = [0.01, 0.05, 0.1]; // shares of the coins offered for the jar at evening prayer
   const ASKING = { odds: 0.08, perDay: 2, from: 10, wait: 1.5 }; // hungry people who can't pay, once you've served a few
   // A day, as parts of `secs`: customers stop coming at dusk, helpers go home at night, and then it's evening prayer
@@ -158,7 +170,7 @@
         o('plot', 12, 11), o('plot', 13, 11), o('plot', 12, 12), o('plot', 13, 12), o('plot', 12, 13), o('plot', 13, 13),
         o('blossom', 13, 7), o('flowers', 10, 13), o('flowers', 9, 10)
       ],
-      nextId: 50, guests: [], cart: null, team: [], away: [], ideas: [], day: DAY.start, traveler: null, nextTraveler: 0, mercy: 0, v: 5
+      nextId: 50, guests: [], cart: null, team: [], away: [], ideas: [], day: DAY.start, traveler: null, nextTraveler: 0, mercy: 0, pals: {}, far: [], days: 0, lastLeft: 0, v: 6
     };
   }
   let S;
@@ -182,6 +194,10 @@
     if (S.v < 5) { // before mercy was kept track of: a fair guess from what the player has already done
       S.mercy = S.team.concat(S.away).reduce((n, w) => n + MERCY.hire + MERCY.chat * (w.chats || 0) + MERCY.kind * (w.talked || 0) + MERCY.found * (w.found || 0) + (w.favorite ? MERCY.favorite : 0) + (w.penitent ? MERCY.home : 0), 0);
       S.v = 5;
+    }
+    if (S.v < 6) { // before helpers were friends with each other
+      Object.assign(S, { pals: {}, far: [], days: S.team.reduce((n, w) => Math.max(n, w.nights || 0), 0), lastLeft: 0, v: 6 });
+      S.away.forEach((w) => { w.thief = true; w.coming = w.nights >= (w.thrownOut ? CARE.thrownOut : CARE.away); w.nights = Math.min(w.nights, CARE.away); });
     }
   }
   migrate();
@@ -547,12 +563,12 @@
     if (!S.traveler) {
       if (!S.nextTraveler) S.nextTraveler = now() + 2500;
       if (now() < S.nextTraveler || phase() !== 'day') return;
-      const home = S.away.find((w) => w.nights >= (w.thrownOut ? CARE.thrownOut : CARE.away));
+      const home = S.away.find((w) => w.coming);
       if (home) {
         S.traveler = { who: home.who, back: true, until: 0, learned: !placeFor(home.job) ? null : { job: home.job, stars: home.stars } };
         travelerX = still ? STOP[0] : 26; toast(folk(home.who).name + ' is back on the road by the river'); save(); return;
       }
-      const free = FOLK.filter((f) => !S.team.some((w) => w.who === f.id) && !S.away.some((w) => w.who === f.id)), others = free.filter((f) => f.id !== S.lastTraveler);
+      const free = FOLK.filter((f) => !S.team.some((w) => w.who === f.id) && !S.away.some((w) => w.who === f.id) && !S.far.some((w) => w.who === f.id)), others = free.filter((f) => f.id !== S.lastTraveler);
       if (!free.length || !openJobs().length) return;
       S.traveler = { who: pick(others.length ? others : free).id, until: now() + TEAM.stays * 1000, learned: null };
       travelerX = still ? STOP[0] : 26; save(); return;
@@ -562,7 +578,7 @@
     else if (now() > S.traveler.until) farewell();
   }
   function farewell() {
-    if (S.traveler.back) { const w = S.away.find((k) => k.who === S.traveler.who); w.nights = (w.thrownOut ? CARE.thrownOut : CARE.away) - 2; }
+    if (S.traveler.back) { const w = S.away.find((k) => k.who === S.traveler.who); w.coming = false; w.nights = Math.min(w.nights, CARE.away - 1); }
     leaving.push({ who: S.traveler.who, x: STOP[0], y: STOP[1], extra: 'bundle', happy: 0 });
     S.lastTraveler = S.traveler.who; S.traveler = null; S.nextTraveler = now() + TEAM.gap * 1000; save();
   }
@@ -591,7 +607,7 @@
     const t = S.traveler, cost = hirePrice();
     if (!t || !t.learned || S.coins < cost || S.team.length >= rooms() || !placeFor(t.learned.job)) { sound('no'); return; }
     if (t.back) { comeHome(t); return; }
-    S.coins -= cost; S.team.push({ who: t.who, job: t.learned.job, stars: t.learned.stars, nights: 0 });
+    S.coins -= cost; S.team.push({ who: t.who, job: t.learned.job, stars: t.learned.stars, nights: 0 }); if (S.team.length > 1 && !S.sawGifts) pages.push(sideBySide);
     S.traveler = null; S.nextTraveler = now() + TEAM.gap * 1000; stat('hire'); mercy('hire'); earn(0, 12);
     const f = folk(t.who), p = P(STOP[0], STOP[1]); burst(p[0], p[1] - 40, ['#ff6b8f', '#f6c445', '#fffdf8'], 24);
     openModal('<div class="art">' + img(f.id) + img('eun') + '</div><h2 id="modal-title">Welcome, ' + f.name + '!</h2><p>“' + f.thanks + '”</p><p>' + f.name + ' has a room here now. Life on the road leaves its marks, so there’ll be hard days as well as good ones.</p><button type="button" class="btn btn-go" data-do="modal-close">Welcome home!</button>');
@@ -635,7 +651,7 @@
     let list = null;
     if (phase() === 'night') return; // everyone's gone home
     S.team.forEach((w) => {
-      if (w.gone) return;
+      if (w.gone || w.errand) return;
       const m = at[w.who] = at[w.who] || { next: now() + 1200 };
       if (now() < m.next || S.coins < WAGE) return;
       list = list || shortages();
@@ -649,11 +665,14 @@
   // On a helper: low (1 = having a hard time, 2 = heard but not encouraged yet), lowAt (when today it will start),
   // gone ({ home, spot } while missing), stole (coins they took and haven't owned up to), talked (hard talks finished),
   // heardAt (the talk they've opened up about), chats (lighter things shared), kind (nice things they've said to you),
+  // restless ({ days, heard } while they think about leaving), strain (hard days nobody helped with), errand (who they've
+  // gone to look for), sat (a friend got to them first),
   // story (how much of their everyday story they've told), quiet (days spent together after it), gave (gift -> the night it was given),
   // bond (trust), nights (since they came), pitch ('job' or 'shop' when they have an idea to tell you), and the times
-  // talkAt, and the days' marks chatted and gifted. People who were let go are in S.away, with nights since they left.
+  // talkAt, and the days' marks chatted and gifted. People who were let go are in S.away, with nights since they left, `thief` if that was why,
+  // `cared` if they were well looked after, `tries` at finding them and `coming` once they're on their way. S.far are the ones who won't be back.
   const mate = (who) => S.team.find((w) => w.who === who);
-  const pace = (w) => CARE.slow[w.low || 0] * (1 + CARE.shaky * Math.max(0, 1 - (w.bond || 0) / 10));
+  const pace = (w) => (w.low && lifter(w) ? (1 + CARE.slow[w.low]) / 2 : CARE.slow[w.low || 0]) * (1 - sideHelp(w)) * (1 + CARE.shaky * Math.max(0, 1 - (w.bond || 0) / 10));
   const befriend = (w, how) => { w.bond = Math.max(0, Math.min(CARE.most, (w.bond || 0) + CARE.points[how])); };
   const mercy = (how, n) => { S.mercy = Math.max(0, Math.min(MERCY.most, (S.mercy || 0) + (n == null ? MERCY[how] : n))); };
   // Someone who isn't used to giving yet is only asked to forgive a little
@@ -669,19 +688,160 @@
   const newGift = (w, g) => given(w)[g] == null || (w.nights || 0) - given(w)[g] >= CARE.again;
   const moreChats = (w) => (w.chats || 0) < HEARTS[w.who].chats.length;
   const knows = (w) => (w.chats || 0) > 1 || w.favorite; // the second chat gives away their favorite gift
+  // ---------- The helpers and each other ----------
+  // S.pals holds a record for each pair: n (how close they've grown) and seen (scenes you've listened in on, which is
+  // also how close they are: 0 getting to know each other, 1 friends, 2 like family).
+  const CLOSE = ['Getting to know each other', 'Friends', 'Like family'];
+  const order = (who) => FOLK.findIndex((f) => f.id === who);
+  const pairOf = (a, b) => (order(a) < order(b) ? a + '+' + b : b + '+' + a);
+  const pal = (a, b) => S.pals[pairOf(a, b)] || { n: 0, seen: 0 };
+  const close = (a, b) => pal(a, b).seen;
+  const lifts = (a, b) => GIFTED[GIFT_OF[a]].lifts === GIFT_OF[b]; // does a's gift help with b's struggle?
+  const grow = (a, b, n) => { const k = pairOf(a, b), p = S.pals[k] = S.pals[k] || { n: 0, seen: 0 }; p.n = Math.min(SIDE.scenes[1], p.n + n); };
+  const scene = (a, b) => { const p = pal(a, b); return p.seen < SIDE.scenes.length && p.n >= SIDE.scenes[p.seen]; };
+  const about = (w) => !w.gone && !w.errand;
+  // Where someone works, in tiles. While a building is being moved, this is where it would be.
+  function workplace(w) {
+    if (w.job === 'garden') { const l = S.objs.filter((o) => o.type === 'plot'); return l.length ? [l.reduce((n, o) => n + o.x + 0.5, 0) / l.length, l.reduce((n, o) => n + o.y + 0.5, 0) / l.length] : [12, 11]; }
+    const o = S.objs.find((k) => k.type === (w.job === 'counter' ? 'shop' : w.job)); if (!o) return [9, 9];
+    const p = ghost && ghost.moving === o ? ghost : o, s = sizeOf(o.type), b = w.job === 'counter' ? [3.4, 3.4] : [s[0] / 2, s[1] / 2];
+    return [p.x + b[0], p.y + b[1]];
+  }
+  function sideBy(w) { // everyone who works beside them, closest friends first
+    const all = S.team.filter((k) => k !== w), here = workplace(w), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const nearest = (k, p) => S.team.filter((q) => q !== k).map((q) => [far(p, workplace(q)), q]).sort((a, b) => a[0] - b[0])[0];
+    const mine = all.length ? nearest(w, here) : null;
+    return all.filter((k) => { const p = workplace(k); return far(here, p) <= SIDE.near || (mine[0] > SIDE.near && mine[1] === k) || nearest(k, p)[1] === w && nearest(k, p)[0] > SIDE.near; })
+      .sort((a, b) => close(w.who, b.who) - close(w.who, a.who));
+  }
+  const sideHelp = (w) => Math.min(SIDE.most, sideBy(w).filter((k) => about(k) && !k.low).reduce((n, k) => n + SIDE.quicker[close(w.who, k.who)], 0));
+  // The friend beside them whose gift is what they need, if there is one and they're not struggling themselves
+  const lifter = (w) => sideBy(w).find((k) => about(k) && !k.low && lifts(k.who, w.who));
+  function sitTogether(secs) { // the right friend may get there before you do
+    const w = S.team.find((k) => k.low === 1 && !k.stole && about(k) && k.lowSat !== S.days); if (!w) return;
+    const f = lifter(w); if (!f || !close(f.who, w.who) || Math.random() > SIDE.sits * secs / 10) return;
+    w.lowSat = S.days; w.low = 2; w.sat = true; grow(f.who, w.who, SIDE.match);
+    toast(folk(f.who).name + ' went and sat with ' + folk(w.who).name + ' for a while'); save();
+  }
+  // A day spent side by side. Returns a word about one pair who have something new between them.
+  function growCloser() {
+    const told = [];
+    S.team.forEach((a, i) => { const by = sideBy(a); S.team.slice(i + 1).forEach((b) => {
+      if (!by.includes(b) || !about(a) || !about(b)) return;
+      const was = scene(a.who, b.who); grow(a.who, b.who, SIDE.day + (lifts(a.who, b.who) || lifts(b.who, a.who) ? SIDE.match : 0));
+      if (!was && scene(a.who, b.who)) told.push(folk(a.who).name + ' and ' + folk(b.who).name + (close(a.who, b.who) ? ' were still talking when the lamps went out.' : ' have been talking over their work.'));
+    }); });
+    return told.length ? [pick(told)] : [];
+  }
+  const scenesOf = (w) => S.team.filter((k) => k !== w && about(k) && about(w) && scene(w.who, k.who));
+  function listenIn(key) {
+    const [a, b] = key.split('+'), p = S.pals[key]; if (!p || !scene(a, b)) { sound('no'); return; }
+    const lines = PALS[key][p.seen]; p.seen++; closeSheet(); sound('level'); after();
+    const n = [folk(a).name, folk(b).name];
+    openModal('<div class="art">' + img(a) + img(b) + '</div><h2 id="modal-title" class="lesson-title">' + n[0] + ' and ' + n[1] + '</h2><div class="scene">' +
+      lines.map((t, i) => (t ? '<p class="speech' + (i % 2 ? ' other' : '') + '"><b>' + n[i % 2] + '</b>' + quote(t) + '</p>' : '')).join('') + '</div>' +
+      gained(p.seen > 1 ? 'They’re like family now.' : 'They’re friends now. Work goes easier side by side.') + DONE + 'Leave them to it</button>');
+  }
+  const sign = (who) => { const g = GIFT_OF[who]; return '<span class="gift-sign">' + img(g) + GIFTED[g].name + '</span>'; };
+  const circle = () => '<div class="circle">' + ['love', 'faith', 'hope'].map((g) => '<div>' + img(g) + '<p><b>' + GIFTED[g].name + ' ' + GIFTED[g].helps + ' ' + GIFTED[g].lifts + '’s hard days.</b> ' + GIFTED[g].about + ' ' + GIFTED[g].struggle + '</p></div>').join('') + '</div>';
+  function sideBySide() {
+    S.sawGifts = true; save();
+    openModal('<h2 id="modal-title" class="lesson-title">Side by side</h2><p>Your helpers aren’t only here for you. They have each other. People who work close together become friends, and friends make each other’s work lighter.</p><p>Each of them brings a gift, and each of them has a struggle that somebody else’s gift can help with:</p>' + circle() +
+      '<p>So it matters who works next to whom. Move a building, or teach someone a new job, to bring them together.</p>' + DONE + 'I see</button>');
+  }
+  // ---------- Leaving, and being looked for ----------
+  const worry = (w, n) => { w.strain = Math.max(0, (w.strain || 0) + n); };
+  // Someone is deciding whether to go. Returns news for the morning, and may show a goodbye.
+  function comings() {
+    const news = [];
+    S.team.filter((w) => w.errand).forEach((w) => news.push(errandDone(w)));
+    S.away.slice().forEach((w) => {
+      if (w.coming || (S.traveler && S.traveler.who === w.who)) return;
+      const odds = w.thief ? (w.thrownOut ? BACK.thrownOut : BACK.open) : w.cared ? BACK.cared : BACK.uncared;
+      if (w.nights >= (w.thrownOut ? CARE.thrownOut : CARE.away) && Math.random() < odds) w.coming = true;
+      else if (w.nights >= BACK.gone && S.far.length < BACK.far) {
+        S.away = S.away.filter((k) => k !== w); const wrote = !w.thrownOut && (w.bond || 0) >= 8 && Math.random() < 0.7;
+        S.far.push({ who: w.who, wrote, bond: w.bond || 0 });
+        if (wrote) pages.push(() => letter(w.who)); else news.push('It’s been a long while now, and nobody on the road has seen ' + folk(w.who).name + '. You may never hear. What you gave still happened.');
+      }
+    });
+    const w = S.team.find((k) => k.restless);
+    if (w && !w.gone && !w.stole) {
+      w.restless.days++;
+      if (w.restless.days >= LEAVE.think) {
+        const heard = w.restless.heard, f = sideBy(w).find((k) => close(k.who, w.who));
+        const odds = LEAVE.go[heard ? 1 : 0] * (f ? LEAVE.friend : 1) * ((w.bond || 0) >= CARE.ideas[1] - 6 ? LEAVE.trust : 1);
+        S.lastLeft = S.days;
+        if (Math.random() < odds) goes(w, heard);
+        else { w.restless = null; w.strain = 0; if (heard) befriend(w, 'right'); news.push(ROAD[w.who].stays); }
+      }
+    } else if (!w && S.days >= LEAVE.days && S.days - (S.lastLeft || 0) >= LEAVE.gap && S.team.length >= LEAVE.team) {
+      const k = S.team.filter((q) => about(q) && !q.low && !q.stole && !q.pitch && (q.nights || 0) >= LEAVE.stay).sort((a, b) => (b.strain || 0) - (a.strain || 0) || Math.random() - 0.5)
+        .find((q) => Math.random() < Math.min(LEAVE.most, LEAVE.odds + LEAVE.strain * (q.strain || 0)));
+      if (k) { k.restless = { days: 0, heard: false }; k.talkAt = 0; news.push(ROAD[k.who].sign); }
+    }
+    return news;
+  }
+  function goes(w, heard) {
+    const name = folk(w.who).name, cared = heard && (w.strain || 0) < 4;
+    const missed = S.team.filter((k) => k !== w && close(k.who, w.who)).map((k) => folk(k.who).name);
+    S.team = S.team.filter((k) => k !== w); delete at[w.who];
+    S.away.push(Object.assign(w, { nights: 0, thief: false, thrownOut: false, took: 0, low: 0, lowAt: 0, restless: null, strain: 0, pitch: null, cared, tries: 0, coming: false }));
+    leaving.push({ who: w.who, x: STOP[0], y: STOP[1], extra: 'bundle', happy: 0 });
+    pages.push(() => openModal('<div class="art">' + img(w.who) + '</div><h2 id="modal-title" class="lesson-title">' + name + ' has gone</h2><p>There’s a note on the table.</p>' + says(ROAD[w.who].bye) +
+      '<p>' + (cared ? 'You did right by ' + name + ', and ' + name + ' still had to go. Sometimes both are true.' : heard ? 'You asked, and you listened. There had been a lot of hard days before that.' : 'Nobody had asked. It’s an easy thing to miss, and a hard one to look back on.') + '</p>' +
+      (missed.length ? '<p>' + missed.join(' and ') + (missed.length > 1 ? ' are' : ' is') + ' very quiet today.</p>' : '') + '<p>The door’s open. A friend could go and look, when you’re ready.</p>' + DONE + 'Go well, ' + name + '</button>'));
+  }
+  function letter(who) {
+    openModal('<div class="art">' + img(who) + img('heart') + '</div><h2 id="modal-title" class="lesson-title">A letter from ' + folk(who).name + '</h2>' + says(ROAD[who].letter) + '<p>' + folk(who).name + ' has made a home somewhere else. You were part of the way there.</p>' + DONE + 'Keep it somewhere safe</button>');
+  }
+  // Ask someone who's thinking of leaving. As with the other talks, the first reply is the one that helps.
+  const STAY = [
+    ['I’d love it if you stayed. And if you have to go, you’ll go with our love.', 'You’re not going to talk me out of it? ... Huh. That makes it harder to go, you know. Let me sleep on it.'],
+    ['After everything we’ve done for you?', 'I know what you’ve done. I count it every night. That’s part of what’s so heavy.'],
+    ['Go on, then. You won’t get far.', 'I’ve heard that one before. I got quite far, that time.']
+  ];
+  function askWhy(w) {
+    if (!w.restless || w.restless.heard || now() < (w.talkAt || 0)) { sound('no'); return; }
+    sound('pop'); talkModal(w, folk(w.who).name, says(ROAD[w.who].say), choices(w, 'stay', STAY));
+  }
+  function stayReply(w, i) {
+    if (!w.restless) return;
+    if (i) { worry(w, 1); notYet(w, says(STAY[i][1])); return; }
+    w.restless.heard = true; befriend(w, 'heard'); mercy('kind'); sound('level'); after();
+    talkModal(w, folk(w.who).name, says(STAY[0][1]) + '<p>It’s ' + folk(w.who).name + '’s choice now. You’ve done your part.</p>', DONE + 'Whatever you choose</button>');
+  }
+  // Send a helper to look for somebody who left. They're out until morning.
+  const canSend = (w) => about(w) && !w.low && !w.stole && !w.restless;
+  const reach = (from, w) => { const k = BACK.send; return Math.max(0.05, Math.min(k.most, k.base + k.day * Math.min(5, w.nights) + (lifts(from, w.who) ? k.gift : 0) + k.close * close(from, w.who) + k.again * (w.tries || 0) + (w.thrownOut ? k.thrownOut : 0))); };
+  function send(who, to) {
+    const w = mate(who), a = S.away.find((k) => k.who === to);
+    if (!w || !a || !canSend(w) || a.coming || S.team.some((k) => k.errand) || phase() !== 'day') { sound('no'); return; }
+    w.errand = to; delete at[who]; closeSheet(); sound('pop'); toast(folk(who).name + ' has gone to look for ' + folk(to).name);
+    leaving.push({ who, x: STOP[0], y: STOP[1], extra: 'bundle', happy: 0 }); after();
+  }
+  function errandDone(w) {
+    const a = S.away.find((k) => k.who === w.errand), n = folk(w.who).name; w.errand = null;
+    if (!a) return n + ' is back from the road.';
+    const m = folk(a.who).name, odds = reach(w.who, a), right = lifts(w.who, a.who); grow(w.who, a.who, 2);
+    if (Math.random() < odds) { a.coming = true; mercy('found'); return n + ' found ' + m + ', and they talked until it got light. ' + (right ? n + ' knew just what to say. ' : '') + 'They walked home together.'; }
+    a.tries = (a.tries || 0) + 1;
+    return pick([n + ' found ' + m + ' and they shared some rice. ' + m + ' isn’t ready. But ' + m + ' asked how you were.', n + ' looked all night and only found a cold campfire. ' + n + ' left some rice cakes by it, in case.', n + ' found ' + m + ', and it didn’t go well. ' + n + ' told ' + m + ' that the door’s open, and came home.']);
+  }
   const calm = () => $('modal').hidden && !ghost && !(sheet && sheet.name === 'seeds');
   function runCare() {
     if (phase() === 'night' || !calm()) return;
     const w = S.team.find((k) => k.lowAt && S.day >= k.lowAt);
     if (w) { w.lowAt = 0; w.low = w.low || 1; w.talkAt = 0; toast('Something is weighing on ' + folk(w.who).name); save(); }
+    sitTogether(0.2);
   }
   // Each morning decides who will struggle today. The more someone trusts you, the rarer it gets, but it never stops.
   function planDay() {
-    const mix = S.team.filter((w) => (w.nights || 0) > 1 && !w.low && !w.gone).sort(() => Math.random() - 0.5);
+    const mix = S.team.filter((w) => (w.nights || 0) > 1 && !w.low && !w.gone && !w.restless).sort(() => Math.random() - 0.5);
     let left = S.team.length > 2 ? 2 : 1; const news = [];
     mix.forEach((w) => {
-      const h = HEARTS[w.who].hard, odds = Math.max(CARE.least, CARE.trouble - CARE.ease * (w.bond || 0)) * (helped('peace') ? 0.7 : 1);
-      if (!left || Math.random() > odds) return;
+      const h = HEARTS[w.who].hard, odds = Math.max(CARE.least, CARE.trouble - CARE.ease * (w.bond || 0)) * (helped('peace') ? 0.7 : 1), f = lifter(w);
+      if (!left || Math.random() > odds * (f ? SIDE.softer[close(f.who, w.who)] : 1)) return;
       left--;
       if (h && h.missing && Math.random() < 0.55) {
         w.gone = { home: pick(h.places) === 'home', spot: Math.floor(Math.random() * BUSHES.length) }; w.talkAt = 0; news.push(h.gone);
@@ -689,16 +849,18 @@
         w.stole = theftSize(); stat('theft'); S.coins -= w.stole; w.low = 1; w.talkAt = 0; news.push(h.took + ' ' + w.stole + (w.stole === 1 ? ' coin is' : ' coins are') + ' gone.');
       } else w.lowAt = 0.1 + Math.random() * 0.45;
     });
-    const ready = S.team.find((w) => !w.pitch && !w.gone && !w.low && (w.talked || 0) >= HEARTS[w.who].talks.length &&
+    const ready = S.team.find((w) => !w.pitch && !w.gone && !w.low && !w.restless && (w.talked || 0) >= HEARTS[w.who].talks.length &&
       ((w.bond >= CARE.ideas[0] && !w.ideas && !hasIdea('job:' + w.job)) || (w.bond >= CARE.ideas[1] && w.ideas < 2 && !hasIdea(w.who))));
     if (ready) { ready.pitch = ready.ideas || hasIdea('job:' + ready.job) ? 'shop' : 'job'; ready.lowAt = 0; news.push(folk(ready.who).name + ' has something to show you.'); }
     return news;
   }
   function mood(w) {
+    if (w.errand) return 'Gone to look for ' + folk(w.errand).name;
     if (w.gone) return w.gone.home ? 'Hasn’t come out today' : 'Missing today';
     if (w.stole) return 'Can’t look you in the eye';
     if (w.low === 1) return 'Having a hard time';
     if (w.low) return 'A little lighter, but still down';
+    if (w.restless) return w.restless.heard ? 'Making up their mind' : 'Thinking about leaving';
     if (w.pitch) return 'Has something to show you';
     return (w.bond || 0) < 6 ? 'Still getting used to things' : (w.bond < 16 ? 'Doing all right' : 'At home here');
   }
@@ -736,20 +898,20 @@
     if (!canTalk(w)) { sound('no'); return; }
     const name = folk(w.who).name; sound('pop');
     if (w.stole) { const t = HEARTS[w.who].hard.caught; talkModal(w, name, says(t.say), choices(w, 'judge', t.replies)); return; }
-    const t = talkOf(w), first = w.low === 1;
+    const t = talkOf(w), first = w.low === 1 || w.sat; w.sat = false;
     // Being listened to helps by itself, whatever is said next
     if (first) { w.heardAt = Math.max(w.heardAt || 0, w.talked || 0); befriend(w, 'heard'); }
     w.low = 2; after();
     talkModal(w, name, says(t.say), choices(w, 'reply', t.replies));
   }
   function notYet(w, answer) {
-    befriend(w, 'wrong'); mercy('harsh'); w.talkAt = now() + CARE.rest * 1000; sound('pop'); after();
+    befriend(w, 'wrong'); worry(w, 1); mercy('harsh'); w.talkAt = now() + CARE.rest * 1000; sound('pop'); after();
     talkModal(w, folk(w.who).name, answer + '<p>That didn’t help. Give it a little time, then try again.</p>', DONE + 'All right</button>');
   }
   function reply(w, i) {
     const t = talkOf(w), answer = says(t.replies[i][1]);
     if (i) { notYet(w, answer); return; }
-    befriend(w, 'right'); mercy('kind'); w.low = 0; w.talked = Math.min(HEARTS[w.who].talks.length, (w.talked || 0) + 1);
+    befriend(w, 'right'); worry(w, -2); mercy('kind'); w.low = 0; w.talked = Math.min(HEARTS[w.who].talks.length, (w.talked || 0) + 1);
     const more = kindWord(w);
     sound('level'); after(); warm(w);
     talkModal(w, folk(w.who).name, answer + more, DONE + 'I’m here anytime</button>');
@@ -763,7 +925,7 @@
   function foundReply(w, i) {
     const list = HEARTS[w.who].hard.found, t = list[(w.found || 0) % list.length], answer = says(t.replies[i][1]);
     if (i) { notYet(w, answer); return; }
-    w.gone = null; w.found = (w.found || 0) + 1; w.opened = true; befriend(w, 'right'); mercy('found'); sound('level'); after();
+    w.gone = null; w.found = (w.found || 0) + 1; w.opened = true; befriend(w, 'right'); worry(w, -1); mercy('found'); sound('level'); after();
     talkModal(w, folk(w.who).name, answer, DONE + 'Take your time</button>');
   }
   // Stole from the box: 0 lets them go with the door open, 1 throws them out, 2 looks away
@@ -771,7 +933,7 @@
     const answer = says(HEARTS[w.who].hard.caught.replies[i][1]), name = folk(w.who).name; sound('pop');
     if (i === 2) { befriend(w, 'wrong'); w.stole = 0; w.low = 2; w.talkAt = now() + CARE.rest * 1000; after(); talkModal(w, name, answer, DONE + 'Hmm</button>'); return; }
     mercy(i ? 'thrownOut' : 'openDoor'); S.team = S.team.filter((k) => k !== w); delete at[w.who];
-    S.away.push(Object.assign(w, { nights: 0, thrownOut: i === 1, took: w.stole, stole: 0, low: 0, lowAt: 0, pitch: null, opened: true }));
+    S.away.push(Object.assign(w, { nights: 0, thrownOut: i === 1, took: w.stole, stole: 0, low: 0, lowAt: 0, pitch: null, restless: null, strain: 0, thief: true, tries: 0, coming: false, opened: true })); S.lastLeft = S.days;
     leaving.push({ who: w.who, x: STOP[0], y: STOP[1], extra: 'bundle', happy: 0 });
     closeSheet(); after();
     openModal('<div class="art">' + img(w.who + '_low') + '</div><h2 id="modal-title" class="lesson-title">' + name + ' goes</h2>' + answer + '<p>' + (i ? 'It’s very quiet in the shop afterwards.' : 'You’ll be keeping an ear out for how ' + name + ' gets on.') + '</p><div class="says">' + DONE + 'Goodbye for now</button></div>');
@@ -779,14 +941,14 @@
   function comeHome(t) {
     const w = S.away.find((k) => k.who === t.who), name = folk(w.who).name, back = w.took || 0;
     S.away = S.away.filter((k) => k !== w); S.coins += back;
-    Object.assign(w, { job: t.learned.job, stars: t.learned.stars, nights: 0, took: 0, penitent: true, talkAt: 0, gave: {} }); befriend(w, 'back'); mercy('home'); S.team.push(w);
+    Object.assign(w, { job: t.learned.job, stars: t.learned.stars, nights: 0, took: 0, penitent: w.penitent || !!w.thief, talkAt: 0, gave: {}, coming: false, restless: null, strain: 0, chatted: false, gifted: false }); befriend(w, 'back'); mercy('home'); S.team.push(w);
     S.traveler = null; S.nextTraveler = now() + TEAM.gap * 1000;
     const more = kindWord(w); closeSheet(); sound('build'); after();
-    openModal('<div class="art">' + img(w.who) + img('eun') + '</div><h2 id="modal-title">Welcome home, ' + name + '!</h2><p>The old room’s just as it was. Eun will look after the coin box from now on, and everyone’s easier with that, ' + name + ' most of all.</p>' + more + DONE + 'Supper’s ready</button>');
+    openModal('<div class="art">' + img(w.who) + img('eun') + '</div><h2 id="modal-title">Welcome home, ' + name + '!</h2><p>The old room’s just as it was. ' + (w.thief ? 'Eun will look after the coin box from now on, and everyone’s easier with that, ' + name + ' most of all.' : 'Somebody’s kept it swept.') + '</p>' + more + DONE + 'Supper’s ready</button>');
   }
   // Once a day: first the few things they share about themselves, then their story, a bit at a time, then just good company
   function chat(w) {
-    if (w.low || w.gone || w.chatted) { sound('no'); return; }
+    if (w.low || w.gone || w.errand || w.chatted) { sound('no'); return; }
     const name = folk(w.who).name, t = storyOf(w), title = 'You sat down with ' + name; sound('pop');
     if (moreChats(w)) { const line = HEARTS[w.who].chats[w.chats || 0]; w.chats = (w.chats || 0) + 1; sat(w, 'chat'); talkModal(w, title, '<p>' + line + '</p>', DONE + 'Good talk</button>'); return; }
     if (t) { talkModal(w, title, says(t[0]), choices(w, 'answer', t.slice(1))); return; }
@@ -801,7 +963,7 @@
   }
   function gift(w, g) {
     const bought = GIFTS[g], name = folk(w.who).name, best = HEARTS[w.who].loves === g, knew = knows(w), counts = newGift(w, g);
-    if (w.gifted || w.gone || w.stole || (bought ? S.coins < bought.cost : !have(g))) { sound('no'); return; }
+    if (w.gifted || w.gone || w.errand || w.stole || (bought ? S.coins < bought.cost : !have(g))) { sound('no'); return; }
     if (bought) S.coins -= bought.cost; else S.goods[g]--;
     w.gifted = true; if (counts) { befriend(w, best ? 'favorite' : 'gift'); mercy(best ? 'favorite' : 'gift'); w.gave = Object.assign({}, given(w), { [g]: w.nights || 0 }); }
     if (best) w.favorite = true;
@@ -834,6 +996,7 @@
   function intentions() {
     const list = S.team.map((w) => ((w.heardAt != null || w.opened) ? HEARTS[w.who].pray : 'For ' + folk(w.who).name));
     S.away.forEach((w) => list.unshift('For ' + folk(w.who).name + ', out on the road tonight'));
+    if (S.far.length) list.push('For ' + S.far.map((w) => folk(w.who).name).join(' and ') + ', wherever the road has led');
     const today = S.today || {};
     if (today.asked) list.unshift('For the hungry ones who came to our window with nothing');
     if (today.lost) list.unshift('For the people who left hungry today');
@@ -842,7 +1005,7 @@
   }
   function vespers() {
     evening = true;
-    const news = S.away.map((w) => HEARTS[w.who].hard.signs[w.nights]).filter(Boolean);
+    const news = S.away.filter((w) => !w.coming).map((w) => (w.thief ? HEARTS[w.who].hard.signs[w.nights] : ROAD[w.who].news[[1, 4].indexOf(w.nights)])).filter(Boolean);
     openModal('<h2 id="modal-title">Evening prayer</h2><p>The shop is shut and the bowls are washed.' + (S.team.length ? ' Everybody squeezes in around the table.' : '') + ' Who and what shall we pray for?</p>' +
       news.map((n) => '<p class="news">' + n + '</p>').join('') +
       '<div class="intentions">' + intentions().map((k) => '<button type="button" class="btn" data-do="intend" aria-pressed="false">' + k + '</button>').join('') + '</div>' +
@@ -867,15 +1030,18 @@
   }
   function morning() {
     S.team.forEach((w) => {
-      if (w.gone) { befriend(w, 'lost'); mercy('unsought'); w.gone = null; w.low = 1; } // nobody came looking
-      else if (w.low === 1) befriend(w, 'ignored');
+      if (w.gone) { befriend(w, 'lost'); worry(w, 3); mercy('unsought'); w.gone = null; w.low = 1; } // nobody came looking
+      else if (w.low === 1) { befriend(w, 'ignored'); worry(w, 2); }
+      else worry(w, w.low ? 0.5 : w.chatted ? -0.5 : 0.2);
+      w.strain = (w.strain || 0) * 0.92;
       w.nights = (w.nights || 0) + 1; w.lowAt = 0; w.chatted = w.gifted = false;
     });
     S.away.forEach((w) => { w.nights++; });
     const gave = (S.today || {}).jar; S.mercy = (S.mercy || 0) * MERCY.fade;
     S.day = 0; S.today = {}; S.guests.forEach((g) => { if (g && g.wait) g.wait = Math.min(g.wait, now() + 3000); });
-    const news = planDay(); if (gave) news.push(pick(window.TOWN_JAR)); Object.keys(at).forEach((k) => delete at[k]); after();
-    if (news.length) openModal('<h2 id="modal-title" class="lesson-title">Good morning</h2>' + news.map((n) => '<p class="news">' + n + '</p>').join('') + '<div class="says">' + DONE + 'All right</button></div>');
+    S.days = (S.days || 0) + 1; const met = growCloser(), news = comings().concat(planDay(), met); if (gave) news.push(pick(window.TOWN_JAR)); Object.keys(at).forEach((k) => delete at[k]); after();
+    if (S.team.length > 1 && !S.sawGifts) pages.push(sideBySide);
+    if (!news.length) turnPage(); else openModal('<h2 id="modal-title" class="lesson-title">Good morning</h2>' + news.map((n) => '<p class="news">' + n + '</p>').join('') + '<div class="says">' + DONE + 'All right</button></div>');
   }
   // Two gardeners start from opposite ends, so they don't get in each other's way
   const gardeners = () => S.team.filter((w) => w.job === 'garden');
@@ -910,7 +1076,7 @@
     return b ? [o.x + b[0], o.y + b[1]] : null; // the bingsoo maker stands in the shop window
   }
   function drawHelper(c, w, t, dt) {
-    if (w.gone || phase() === 'night') return;
+    if (w.gone || w.errand || phase() === 'night') return;
     const m = at[w.who] || {}, goal = helperSpot(w);
     if (m.px == null || still) { m.px = goal[0]; m.py = goal[1]; }
     const dx = goal[0] - m.px, dy = goal[1] - m.py, far = Math.hypot(dx, dy), go = far > 0.04;
@@ -921,6 +1087,8 @@
       const y = p[1] - 74; bubble(c, p[0], y, 44, 30, w.low === 1 ? '#cfdcf2' : '#fffdf8');
       [-1, 0, 1].forEach((i) => Scene.oval(c, p[0] + i * 11, y - 24 - (still ? 0 : Math.max(0, Math.sin(t * 4 - i)) * 3), 3, 3, '#15110f', 0));
     } else if (S.coins < WAGE) { bubble(c, p[0], p[1] - 74, 34, 28); pic(c, 'coin', p[0], p[1] - 97, 20); }
+    else if (w.restless && !w.restless.heard) { bubble(c, p[0], p[1] - 74, 38, 32, '#cfdcf2'); label(c, '?', p[0], p[1] - 98, 20); }
+    else if (scenesOf(w).length) { bubble(c, p[0], p[1] - 74, 36, 30, '#ffe3ec'); pic(c, 'heart', p[0], p[1] - 98, 22); }
   }
 
   // ---------- The mullebanga ----------
@@ -1069,8 +1237,17 @@
   const needs = (n) => '<span class="needs">' + Object.keys(n).map((g) =>
     '<span class="' + (have(g) < n[g] ? 'short' : '') + '">' + img(g, GOODS[g]) + have(g) + '/' + n[g] + '</span>').join('') + '</span>';
 
+  const travelGift = (who) => '<p class="gift-line">' + sign(who) + ' ' + GIFTED[GIFT_OF[who]].about + ' ' + GIFTED[GIFT_OF[who]].struggle + '</p>';
   const jobTiles = (list, on) => '<div class="tiles jobs">' + list.map((j) => '<button type="button" class="tile' + (j === on ? ' on' : '') + '" data-do="teach" data-id="' + j + '">' + img(JOBS[j].icon) + JOBS[j].name + '<small>' + JOBS[j].does + '</small></button>').join('') + '</div>';
   const firstButton = (act, id, name, on) => (S.team.length ? '<button type="button" class="btn' + (on ? ' btn-go' : '') + '" data-do="' + act + '" data-id="' + id + '" aria-pressed="' + on + '" aria-label="Prioritize ' + name + '">' + (on ? 'Prioritized' : 'Prioritize') + '</button>' : '');
+  const sceneRow = (key) => { const [a, b] = key.split('+'); return '<div class="recipe scene-row"><span class="two">' + img(a) + img(b) + '</span><div><b>' + folk(a).name + ' and ' + folk(b).name + '</b>are having a moment</div><button type="button" class="btn btn-go" data-do="listen" data-id="' + key + '">Listen in</button></div>'; };
+  // Who works beside someone, and what they do for each other
+  function besides(w) {
+    const by = sideBy(w), name = folk(w.who).name; if (!by.length) return '';
+    return '<h3>Works beside</h3><div class="beside">' + by.map((k) => { const n = folk(k.who).name;
+      return '<div>' + face(k) + '<p><b>' + n + '</b> ' + sign(k.who) + '<br>' + CLOSE[close(w.who, k.who)] + '. ' + (lifts(k.who, w.who) ? n + ' ' + GIFTED[GIFT_OF[k.who]].helps + ' ' + name + '’s hard days.' : lifts(w.who, k.who) ? name + ' ' + GIFTED[GIFT_OF[w.who]].helps + ' ' + n + '’s hard days.' : 'They understand each other.') + '</p></div>'; }).join('') + '</div>' +
+      (by.some((k) => lifts(k.who, w.who)) ? '' : '<p class="hint">Somebody with ' + GIFTED[Object.keys(GIFTED).find((g) => GIFTED[g].lifts === GIFT_OF[w.who])].name.toLowerCase() + ' close by would help on the hard days.</p>');
+  }
   const PANELS = {
     seeds() {
       return '<h2 id="sheet-title">Plant a seed</h2><p>Pick one, then swipe across your empty plots.</p><div class="tiles">' +
@@ -1142,13 +1319,13 @@
       const t = S.traveler, f = folk(t.who), k = t.learned, full = S.team.length >= rooms(), cost = hirePrice();
       if (t.back) {
         const w = S.away.find((q) => q.who === t.who);
-        return '<div class="head">' + img(f.id) + '<div><h2 id="sheet-title">' + f.name + ' has come back</h2></div></div>' + says(HEARTS[t.who].hard.back) +
-          '<ul class="facts">' + HEARTS[t.who].hard.signs.map((q) => '<li>' + q + '</li>').join('') + '</ul>' +
+        return '<div class="head">' + img(f.id) + '<div><h2 id="sheet-title">' + f.name + ' has come back</h2></div></div>' + says(w.thief ? HEARTS[t.who].hard.back : ROAD[t.who].back) +
+          '<ul class="facts">' + (w.thief ? HEARTS[t.who].hard.signs : ROAD[t.who].news).map((q) => '<li>' + q + '</li>').join('') + '</ul>' +
           (full ? '<p><b>There’s no free room right now.</b> Build a neighbour’s house, and ' + f.name + ' will wait.</p>' : '') +
           (k ? '<div class="row"><button type="button" class="btn btn-go" data-do="hire"' + (full ? ' disabled' : '') + '>Welcome home</button>' : '<h3>Somebody else does the old job now. What should ' + f.name + ' learn?</h3>' + jobTiles(openJobs()) + '<div class="row">') +
-          '<button type="button" class="btn" data-do="bye">Not yet</button></div><p class="hint">' + f.name + ' brought back ' + w.took + ' coins.</p>';
+          '<button type="button" class="btn" data-do="bye">Not yet</button></div>' + (w.took ? '<p class="hint">' + f.name + ' brought back ' + w.took + ' coins.</p>' : '');
       }
-      const top = '<div class="head">' + img(f.id) + '<div><h2 id="sheet-title">' + f.name + '</h2><p>“' + f.hello + '”</p></div></div>';
+      const top = '<div class="head">' + img(f.id) + '<div><h2 id="sheet-title">' + f.name + '</h2><p>“' + f.hello + '”</p></div></div>' + travelGift(t.who);
       const roomless = full ? '<p><b>There’s no free room yet.</b> Build a neighbour’s house so ' + f.name + ' has somewhere to live.</p>' : '';
       const bye = '<button type="button" class="btn" data-do="bye">Wish them well</button>';
       if (k) return top + '<div class="recipe">' + img(JOBS[k.job].icon) + '<div><b>' + JOBS[k.job].name + '</b><span class="needs">' + stars(k.stars) + '</span></div><button type="button" class="btn" data-do="again" data-id="' + k.job + '">Teach again</button></div>' + roomless +
@@ -1156,23 +1333,34 @@
       return top + roomless + '<h3>Which job will you show them?</h3>' + jobTiles(openJobs()) + '<div class="row">' + bye + '</div>';
     },
     team() {
-      const first = (w) => (w.gone || w.low ? 2 : w.pitch ? 1 : 0);
-      return '<h2 id="sheet-title">Your helpers</h2><p>Each one earns ' + WAGE + ' coin for every job. Rooms: ' + S.team.length + ' of ' + rooms() + ' taken.</p>' + S.team.slice().sort((a, b) => first(b) - first(a)).map((w) =>
-        '<div class="recipe">' + face(w) + '<div><b>' + folk(w.who).name + '</b>' + JOBS[w.job].name + '<span class="needs">' + stars(w.stars) + hearts(w) + '</span>' + (first(w) ? '<small class="mood">' + mood(w) + '</small>' : w.chatted ? '' : '<small class="mood">Free for a chat</small>') + '</div><button type="button" class="btn ' + (first(w) ? 'btn-go' : 'btn-pink') + '" data-do="visit" data-id="' + w.who + '" aria-label="Visit ' + folk(w.who).name + '">Visit</button></div>').join('') +
-        S.away.map((w) => '<div class="recipe">' + img(w.who + '_low') + '<div><b>' + folk(w.who).name + '</b>Had to go, and the door is open</div><span></span></div>').join('') +
+      const first = (w) => (w.gone || w.low || (w.restless && !w.restless.heard) ? 2 : w.pitch || w.restless || w.errand ? 1 : 0), talks = []; S.team.forEach((a, i) => S.team.slice(i + 1).forEach((b) => { if (about(a) && about(b) && scene(a.who, b.who)) talks.push(pairOf(a.who, b.who)); }));
+      return '<h2 id="sheet-title">Your helpers</h2><p>Each one earns ' + WAGE + ' coin for every job. Rooms: ' + S.team.length + ' of ' + rooms() + ' taken.</p>' + talks.slice(0, 2).map(sceneRow).join('') + S.team.slice().sort((a, b) => first(b) - first(a)).map((w) =>
+        '<div class="recipe">' + face(w) + '<div><b>' + folk(w.who).name + '</b>' + JOBS[w.job].name + ' ' + sign(w.who) + '<span class="needs">' + stars(w.stars) + hearts(w) + '</span>' + (first(w) ? '<small class="mood">' + mood(w) + '</small>' : w.chatted ? '' : '<small class="mood">Free for a chat</small>') + '</div><button type="button" class="btn ' + (first(w) ? 'btn-go' : 'btn-pink') + '" data-do="visit" data-id="' + w.who + '" aria-label="Visit ' + folk(w.who).name + '">Visit</button></div>').join('') +
+        S.away.map((w) => '<div class="recipe">' + img(w.who + '_low') + '<div><b>' + folk(w.who).name + '</b>' + (w.coming ? 'On the way home' : w.thief ? 'Had to go, and the door is open' : 'Out on the road, and the door is open') + '</div>' + (w.coming || (S.traveler && S.traveler.who === w.who) ? '<span></span>' : '<button type="button" class="btn btn-pink" data-do="seek" data-id="' + w.who + '">Send a friend</button>') + '</div>').join('') +
+        S.far.map((w) => '<div class="recipe">' + img(w.who) + '<div><b>' + folk(w.who).name + '</b>' + (w.wrote ? 'Made a home somewhere else' : 'Gone, and nobody knows where') + '</div>' + (w.wrote ? '<button type="button" class="btn" data-do="letter" data-id="' + w.who + '">Read the letter</button>' : '<span></span>') + '</div>').join('') +
+        (S.team.length > 1 ? '<h3>Faith, hope and love</h3>' + circle() : '') +
         (S.ideas.length ? '<h3>Ideas they brought to the shop</h3><ul class="facts">' + S.ideas.map((id) => '<li>' + ideaName(id) + '</li>').join('') + '</ul>' : '') +
         (S.team.length >= rooms() ? '<p style="margin-top:12px">Build a neighbour’s house to make room for two more.</p>' : '');
     },
+    seek(who) {
+      const a = S.away.find((k) => k.who === who), n = folk(who).name, out = S.team.find((k) => k.errand), g = GIFTED[GIFT_OF[who]];
+      return '<div class="head">' + img(who + '_low') + '<div><h2 id="sheet-title">Who should go and find ' + n + '?</h2><p>' + sign(who) + ' ' + g.needs + '</p></div></div>' +
+        (out ? '<p>' + folk(out.who).name + ' is out looking already, and will be back in the morning.</p>' : phase() !== 'day' ? '<p>It’s getting dark. Send somebody in the morning.</p>' : '<p>They’ll be gone until morning. It may not work, and it can be worth trying again.</p>') +
+        '<div class="tiles">' + S.team.map((w) => '<button type="button" class="tile' + (lifts(w.who, who) ? ' on' : '') + '" data-do="send" data-id="' + w.who + ':' + who + '"' + (out || phase() !== 'day' || !canSend(w) ? ' disabled' : '') + '>' + face(w) + folk(w.who).name + sign(w.who) +
+          '<small>' + (!canSend(w) ? mood(w) : close(w.who, who) > 1 ? 'Like family to ' + n : close(w.who, who) ? n + '’s friend' : lifts(w.who, who) ? 'Knows how it feels' : 'Willing to try') + '</small></button>').join('') + '</div>' +
+        (a.tries ? '<p class="hint">Somebody has been to look already. ' + n + ' knows that you haven’t forgotten.</p>' : '');
+    },
     person(who) {
       const w = mate(who), f = folk(who), h = HEARTS[who], later = (w.talkAt || 0) > now();
-      const top = '<div class="head">' + face(w) + '<div><h2 id="sheet-title">' + f.name + '</h2>' + hearts(w) + '<p>' + mood(w) + '</p></div></div>' + ideaHint(w);
+      const top = '<div class="head">' + face(w) + '<div><h2 id="sheet-title">' + f.name + '</h2>' + hearts(w) + '<p>' + mood(w) + '</p></div></div>' + travelGift(who) + scenesOf(w).map((k) => sceneRow(pairOf(who, k.who))).join('') + ideaHint(w);
+      if (w.errand) return top + '<p>' + f.name + ' will be back in the morning.</p>';
       if (w.gone) return top + '<p>' + h.hard.hint + '</p>' + (w.gone.home ? '<div class="row"><button type="button" class="btn btn-go" data-do="door" data-id="' + who + '">Go to the door</button></div>' : '<p>Close this and look around town for ' + f.name + '.</p>');
       const known = h.talks.slice(0, Math.max(w.talked || 0, w.heardAt == null ? 0 : Math.min(h.talks.length, w.heardAt + 1))).map((t) => t.fact);
       const facts = h.chats.slice(0, w.chats || 0).concat(known, storyOf(w) ? [] : STORIES[who].after), kind = h.kind.slice(0, w.kind || 0);
-      const act = w.low ? ['talk', later ? 'Needs a little time' : w.stole ? 'Is there something you want to tell me?' : 'How are you, really?', later] : w.pitch ? ['pitch', 'What is it?', false] : ['chat', w.chatted ? 'You talked today' : 'Sit and chat', w.chatted];
+      const act = w.low ? ['talk', later ? 'Needs a little time' : w.stole ? 'Is there something you want to tell me?' : 'How are you, really?', later] : w.restless && !w.restless.heard ? ['why', later ? 'Needs a little time' : 'Are you thinking of leaving?', later] : w.pitch ? ['pitch', 'What is it?', false] : ['chat', w.chatted ? 'You talked today' : 'Sit and chat', w.chatted];
       const tile = (g, name, small, off) => '<button type="button" class="tile' + (knows(w) && h.loves === g ? ' on' : '') + '" data-do="gift" data-id="' + who + ':' + g + '"' + (off || w.gifted || w.stole ? ' disabled' : '') + '>' + img(g) + name + '<small>' + (knows(w) && h.loves === g ? '♥ ' : '') + (newGift(w, g) ? small : 'Given lately') + '</small></button>';
       return top + '<div class="row">' + '<button type="button" class="btn btn-go" data-do="' + act[0] + '" data-id="' + who + '"' + (act[2] ? ' disabled' : '') + '>' + act[1] + '</button>' +
-        '<button type="button" class="btn btn-pink" data-do="train" data-id="' + who + '">Teach</button></div>' +
+        '<button type="button" class="btn btn-pink" data-do="train" data-id="' + who + '">Teach</button></div>' + besides(w) +
         (kind.length ? '<h3>Kind things ' + f.name + ' has said to you</h3><ul class="facts kind">' + kind.map((t) => '<li>' + quote(t) + '</li>').join('') + '</ul>' : '') +
         '<h3>What you know about ' + f.name + '</h3>' + (facts.length ? '<ul class="facts">' + facts.map((t) => '<li>' + t + '</li>').join('') + '</ul>' : '<p>Not much yet. Trust takes time.</p>') +
         '<h3>Give a gift</h3>' + (w.gifted ? '<p>You gave ' + f.name + ' something today.</p>' : '<p>A gift is a nice surprise now and then. Talking is what brings you closer.</p>') + '<div class="tiles">' +
@@ -1233,6 +1421,7 @@
     if (sheet.name === 'growing' && (!a.crop || ripe(a))) { closeSheet(); return; }
     if (sheet.name === 'mill' && !millPlot()) { closeSheet(); return; }
     if (sheet.name === 'person' && !mate(a)) { closeSheet(); return; }
+    if (sheet.name === 'seek' && !S.away.some((k) => k.who === a && !k.coming)) { closeSheet(); return; }
     if (sheet.name === 'traveler' && !S.traveler) { closeSheet(); return; }
     if (sheet.name === 'guest' && !(S.guests[a] && S.guests[a].want)) { closeSheet(); return; }
     const html = PANELS[sheet.name](a);
@@ -1248,12 +1437,14 @@
   function visit(w) { const m = at[w.who]; openSheet('person', w.who, m && m.px != null ? P(m.px, m.py) : null); }
   const openBuild = () => openSheet('build');
   function openModal(html) { Lesson.stop(); $('modal-card').innerHTML = html; drawThumbs($('modal-card')); $('modal').hidden = false; const b = $('modal-card').querySelector('button'); if (b) b.focus({ preventScroll: true }); }
-  function closeModal() { Lesson.stop(); $('modal').hidden = true; if (evening) { evening = false; morning(); } if (!S.welcomed) { S.welcomed = true; save(); } }
+  function closeModal() { Lesson.stop(); $('modal').hidden = true; if (evening) { evening = false; morning(); } if (!S.welcomed) { S.welcomed = true; save(); } if ($('modal').hidden) turnPage(); }
+  const pages = []; // things to show one after another, once the panel that's open is closed
+  const turnPage = () => { if (pages.length) pages.shift()(); };
 
   function hud() {
     $('team-btn').hidden = !S.team.length;
-    const low = S.team.find((w) => w.low || w.gone); $('team-btn').classList.toggle('alert', !!low);
-    $('team-btn').setAttribute('aria-label', low ? 'Helpers. ' + folk(low.who).name + (low.gone ? ' is missing' : ' is having a hard time') : 'Helpers');
+    const low = S.team.find((w) => w.low || w.gone || (w.restless && !w.restless.heard)); $('team-btn').classList.toggle('alert', !!low);
+    $('team-btn').setAttribute('aria-label', low ? 'Helpers. ' + folk(low.who).name + (low.gone ? ' is missing' : low.restless && !low.low ? ' is thinking about leaving' : ' is having a hard time') : 'Helpers');
     $('coin-no').textContent = S.coins; $('level-no').textContent = S.level;
     const a = LEVELS[S.level], b = LEVELS[S.level + 1];
     $('level-fill').style.width = (b ? Math.min(100, (S.xp - a) / (b - a) * 100) : 100) + '%';
@@ -1267,7 +1458,7 @@
   // Draw a different town from scratch: after starting over, or when a saved one arrives
   function showTown() {
     Lesson.stop(); $('modal').hidden = true; if (ghost) { ghost = null; placingBar(); }
-    evening = false; cheer = null; travelerX = null; Object.keys(at).forEach((k) => delete at[k]); pops = []; bits = []; leaving = []; closeSheet(); home(); hud(); dress();
+    pages.length = 0; evening = false; cheer = null; travelerX = null; Object.keys(at).forEach((k) => delete at[k]); pops = []; bits = []; leaving = []; closeSheet(); home(); hud(); dress();
   }
 
   document.addEventListener('click', (e) => {
@@ -1283,6 +1474,7 @@
       teach() { teach(id, sheet.name === 'train' ? a : null); }, again() { teach(id, null); }, train() { openSheet('train', mate(id)); },
       visit() { visit(mate(id)); }, talk() { talk(mate(id)); }, chat() { chat(mate(id)); }, answer() { const [who, i] = id.split(':'); answerChat(mate(who), +i); },
       door() { const h = hideout(mate(id)); closeSheet(); lookAt(h[0], h[1] - h[2]); }, found() { const [who, i] = id.split(':'); foundReply(mate(who), +i); }, judge() { const [who, i] = id.split(':'); judge(mate(who), +i); },
+      listen() { listenIn(id); }, why() { askWhy(mate(id)); }, stay() { const [who, i] = id.split(':'); stayReply(mate(who), +i); }, seek() { openSheet('seek', id); }, send() { send(...id.split(':')); }, letter() { closeSheet(); letter(id); },
       pitch() { pitch(mate(id)); }, 'try-idea'() { tryIdea(mate(id)); }, intend() { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); sound('pop'); }, pray,
       jar() { const on = b.getAttribute('aria-pressed') !== 'true'; $('modal-card').querySelectorAll('[data-do=jar]').forEach((k) => { const yes = on && k === b; k.setAttribute('aria-pressed', yes); k.classList.toggle('on', yes); }); sound('pop'); },
       reply() { const [who, i] = id.split(':'); reply(mate(who), +i); }, gift() { const [who, g] = id.split(':'); gift(mate(who), g); },
@@ -1323,14 +1515,14 @@
     const lost = S.team.find((k) => k.gone && (() => { const h = hideout(k); return Math.abs(w[0] - h[0]) < 36 && w[1] < (k.gone.home ? h[1] - h[2] + 6 : h[1] + 12) && w[1] > h[1] - h[2] - 46; })());
     if (lost) return { lost };
     // Someone having a hard time can be tapped by their bubble, wherever they're standing
-    const low = S.team.find((k) => { const m = at[k.who]; if (!k.low || k.gone || phase() === 'night' || !m || m.px == null) return false; const p = P(m.px, m.py); return near([p[0], p[1] - 62], 26, 60); });
+    const low = S.team.find((k) => { const m = at[k.who]; if (!(k.low || k.restless || scenesOf(k).length) || !about(k) || phase() === 'night' || !m || m.px == null) return false; const p = P(m.px, m.py); return near([p[0], p[1] - 62], 26, 60); });
     if (low) return { helper: low };
     if (S.traveler && near(P(travelerX == null ? STOP[0] : travelerX, STOP[1]), 28, 124)) return { traveler: true };
     for (let i = 0; i < S.guests.length; i++) {
       const g = S.guests[i]; if (!g || !g.want) continue;
       const p = guestPos(g); if (Math.abs(w[0] - p[0]) < 30 && w[1] < p[1] + 8 && w[1] > p[1] - 128) return { guest: i };
     }
-    const helper = S.team.find((k) => !k.gone && phase() !== 'night' && k.job !== 'garden' && helperSpot(k) && near(P(...helperSpot(k)), 16, 66)); if (helper) return { helper };
+    const helper = S.team.find((k) => about(k) && phase() !== 'night' && k.job !== 'garden' && helperSpot(k) && near(P(...helperSpot(k)), 16, 66)); if (helper) return { helper };
     if (S.cart && !S.cart.back) { const p = P(CART[0], CART[1]); if (w[0] > p[0] - 105 && w[0] < p[0] + 65 && w[1] < p[1] + 10 && w[1] > p[1] - 100) return { cart: true }; }
     // "Ready" bubbles float above everything, so they win over whatever is behind them
     const full = S.objs.find((o) => { if (!o.jobs || !doneJobs(o).length) return false; const p = centre(o), y = p[1] - look(o).tall; return Math.abs(w[0] - p[0]) < 28 && w[1] < y + 6 && w[1] > y - 48; });
@@ -1541,7 +1733,7 @@
       Scene.diamond(c, ghost.x, ghost.y, ghost.x + s[0], ghost.y + s[1], ok ? 'rgba(120,220,90,.75)' : 'rgba(232,60,90,.7)');
       c.globalAlpha = 0.85; const o = Object.assign({ id: -1, jobs: null }, { type: ghost.type, x: ghost.x, y: ghost.y }); drawObj(c, o, t); c.globalAlpha = 1;
     }
-    daylight(c, view); drawMissing(c, t); drawBubbles(c, t); drawEffects(c, dt);
+    drawSides(c); daylight(c, view); drawMissing(c, t); drawBubbles(c, t); drawEffects(c, dt);
   }
   function label2(c, text, x, y, size) { c.font = '700 ' + size + 'px Fredoka, Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = Scene.INK; c.fillText(text, x, y); }
 
@@ -1601,6 +1793,18 @@
     const shake = w && !still ? Math.sin(t * (w.who === 'chilbok' ? 26 : 3)) * 1.6 : 0;
     if (w) Scene.person(c, w.who, p[0] + 4, p[1] + 4, 0, false);
     Scene.bush(c, p[0] + shake, p[1]);
+  }
+  // A line of thread between people who work beside each other, while you're looking at one of them or moving a building
+  function drawSides(c) {
+    const moved = ghost && ghost.moving && S.team.find((w) => (ghost.moving.type === 'shop' ? w.job === 'counter' : w.job === (ghost.moving.type === 'plot' ? 'garden' : ghost.moving.type)));
+    const w = moved || (sheet && sheet.name === 'person' && mate(sheet.arg)); if (!w || w.gone || w.errand) return;
+    const from = P(...workplace(w), 14);
+    sideBy(w).filter(about).forEach((k) => {
+      const to = P(...workplace(k), 14), good = lifts(k.who, w.who) || lifts(w.who, k.who), mid = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 26];
+      const curve = (width, stroke) => { c.beginPath(); c.moveTo(from[0], from[1]); c.quadraticCurveTo(mid[0], mid[1], to[0], to[1]); c.lineWidth = width; c.strokeStyle = stroke; c.stroke(); };
+      curve(8, 'rgba(60,30,24,.35)'); c.setLineDash([10, 9]); curve(5, good ? '#ff8fb5' : '#fffdf8'); c.setLineDash([]);
+      pic(c, good ? 'heart' : k.who, mid[0], mid[1] + 13, good ? 26 : 22);
+    });
   }
   function drawMissing(c, t) {
     S.team.filter((w) => w.gone).forEach((w) => {
@@ -1680,5 +1884,5 @@
   if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 14px Fredoka'), document.fonts.load('700 10px Gaegu')]).then(Scene.clearSprites, () => {});
 
   // For automated tests only
-  window.__town = { theftSize, planDay, newGuest, serve, finding: (who) => finding(mate(who)), get state() { return S; }, view: V, toScreen, centre, guestPos, P };
+  window.__town = { theftSize, planDay, sideBy: (who) => sideBy(mate(who)).map((k) => k.who), morning, reach, pace: (who) => pace(mate(who)), lifter: (who) => (lifter(mate(who)) || {}).who, newGuest, serve, finding: (who) => finding(mate(who)), get state() { return S; }, view: V, toScreen, centre, guestPos, P };
 })();

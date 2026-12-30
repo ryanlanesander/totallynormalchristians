@@ -173,6 +173,25 @@ button.tile:not(:disabled):active { transform: scale(0.96); }
 
 .looks { grid-template-columns: repeat(2, minmax(98px, 150px)); }
 
+/* The helpers and each other */
+.gift-sign { display: inline-flex; align-items: center; gap: 3px; padding: 0 8px 0 4px; background: #f3ece0; color: var(--ink); border-radius: 999px; font: 700 0.875rem/1.5 Nunito, sans-serif; vertical-align: middle; white-space: nowrap; }
+.sheet .gift-sign img, .modal .gift-sign img { width: 18px; height: 18px; }
+.sheet .gift-line { margin: 0 0 12px; }
+.beside, .circle { display: grid; gap: 10px; }
+.beside > div, .circle > div { display: flex; align-items: center; gap: 10px; text-align: left; }
+.beside img { width: 44px; height: 44px; flex: none; }
+.circle img { width: 34px; height: 34px; flex: none; }
+.beside p, .circle p, .modal .circle p { margin: 0; line-height: 1.35; }
+.modal .circle { margin-bottom: 14px; }
+.scene-row { background: #ffeef4; margin-bottom: 10px; }
+.two { display: flex; }
+.two img { width: 40px; height: 40px; }
+.two img + img { margin-left: -12px; }
+.scene { display: grid; gap: 8px; margin: 8px 0 12px; }
+.modal .scene .speech { margin: 0 24px 0 0; padding: 8px 14px 10px; }
+.modal .scene .speech.other { margin: 0 0 0 24px; background: #fdf0f4; }
+.scene .speech b { display: block; font-size: 0.9375rem; color: #a8325a; }
+
 /* The felt look, on when the page has the class `felt`: soft edges and shadows in place of the dark outlines, fibres over
    the cloth (--felt is made in bingsoo-town-felt.js) and a line of stitches inside the edge */
 .felt { --ink: #3d2a25; --edge: rgba(92, 52, 42, 0.3); --lift: 0 3px 0 rgba(92, 52, 42, 0.32), 0 6px 12px rgba(60, 28, 24, 0.24); }

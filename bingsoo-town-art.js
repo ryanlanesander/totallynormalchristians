@@ -78,6 +78,10 @@ Object.assign(window.TOWN_ART, (() => {
   const g = (inner) => '<g stroke="#15110f" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">' + inner + '</g>';
   return {
     idea: g('<path d="M50,8 C26,8 16,26 20,42 C23,54 34,58 35,70 H65 C66,58 77,54 80,42 C84,26 74,8 50,8Z" fill="#ffd23f" stroke-width="7"/><path d="M36,80 H64 M42,91 H58" fill="none" stroke-width="7"/>'),
+    // The old signs for faith, hope and love: a cross, an anchor and a heart
+    faith: g('<path d="M41,10 H59 V32 H82 V50 H59 V90 H41 V50 H18 V32 H41Z" fill="#7fb2ea" stroke-width="6"/>'),
+    hope: g('<path d="M50,30 V84 M32,42 H68 M16,60 Q20,86 50,86 Q80,86 84,60" fill="none" stroke-width="17"/><path d="M50,30 V84 M32,42 H68 M16,60 Q20,86 50,86 Q80,86 84,60" fill="none" stroke="#7ccf74" stroke-width="8"/><circle cx="50" cy="19" r="10" fill="#fffdf8" stroke-width="6"/>'),
+    love: g('<path d="M50,88 C6,58 8,16 33,16 Q46,16 50,31 Q54,16 67,16 C92,16 94,58 50,88Z" fill="#f0568a" stroke-width="6"/>'),
     heart: g('<path d="M50,86 C10,58 10,18 34,18 Q46,18 50,32 Q54,18 66,18 C90,18 90,58 50,86Z" fill="#ff6b8f"/><path d="M28,34 Q30,28 36,28" fill="none" stroke="#fffdf8"/>'),
     blanket: g('<path d="M14,40 Q14,28 26,28 L78,28 Q88,28 88,38 L88,74 Q88,82 78,82 L24,82 Q14,82 14,72Z" fill="#7fa6d9"/><path d="M14,46 H88 M14,64 H88" stroke="#fffdf8" stroke-width="6"/><path d="M14,40 Q14,28 26,28 L78,28 Q88,28 88,38 L88,74 Q88,82 78,82 L24,82 Q14,82 14,72Z" fill="none"/><path d="M14,40 Q24,52 34,40 L34,28" fill="#f6c445"/><path d="M24,82 v8 M38,82 v8 M52,82 v8 M66,82 v8 M78,82 v8" fill="none"/>'),
     lantern: g('<path d="M36,20 Q50,4 64,20" fill="none"/><rect x="34" y="20" width="32" height="10" rx="3" fill="#a86b4c"/><path d="M30,30 H70 Q84,54 70,78 H30 Q16,54 30,30Z" fill="#ffd873"/><path d="M44,30 Q36,54 44,78 M56,30 Q64,54 56,78" fill="none" stroke-width="3"/><path d="M50,64 Q40,56 50,42 Q60,56 50,64Z" fill="#ff8a4c" stroke-width="3"/><rect x="34" y="78" width="32" height="10" rx="3" fill="#a86b4c"/>'),
