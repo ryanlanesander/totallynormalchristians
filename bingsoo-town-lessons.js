@@ -4,7 +4,7 @@
 (() => {
   'use strict';
   const Scene = window.TOWN_SCENE;
-  const { pic, oval, line, rrect, poly, paint, label, INK, P } = Scene;
+  const { pic, oval, line, rrect, poly, paint, label, P } = Scene;
   const W = 340, H = 236;
 
   const JOBS = {
@@ -145,7 +145,7 @@
     c.font = '700 15px Fredoka, Nunito, sans-serif'; const w = c.measureText(text).width + 22, l = Math.max(6, x - w / 2);
     rrect(c, l, y - 28, w, 28, 10, '#fffdf8', 2.5); poly(c, [[x - 6, y - 1], [x + 6, y - 1], [x, y + 9]], '#fffdf8', 2.5);
     c.fillStyle = '#fffdf8'; c.fillRect(x - 5, y - 5, 10, 5);
-    c.fillStyle = INK; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(text, l + 11, y - 13);
+    c.fillStyle = Scene.INK; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(text, l + 11, y - 13);
   }
   function draw(c) {
     c.setTransform(L.dpr, 0, 0, L.dpr, 0, 0); c.lineJoin = c.lineCap = 'round';

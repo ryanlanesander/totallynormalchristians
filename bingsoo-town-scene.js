@@ -4,34 +4,43 @@
 (() => {
   'use strict';
   const ART = window.TOWN_ART, Felt = window.TOWN_FELT;
-  const INK = '#4a322b'; // lettering, boots and other dark bits
+  let INK = '#15110f'; // outlines, lettering, boots and other dark bits; a softer brown in the felt look
   const HW = 40, HH = 20; // half a tile, in world pixels
   const P = (x, y, z) => [(x - y) * HW, (x + y) * HH - (z || 0)];
   const TAU = Math.PI * 2;
 
   // ---------- Pictures from the SVG drawings ----------
-  const PX = 256; // the size each one is kept at
-  const flat = {}, urls = {};
-  const svg = (id) => flat[id] || (flat[id] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="' + PX + '" height="' + PX + '" viewBox="0 0 100 100">' + Felt.cut(ART[id]) + '</svg>'));
-  // For <img>: the felt picture once it's made, and the plain drawing until then
-  const uri = (id) => urls[id] || svg(id);
-  const pics = {};
-  const ready = Promise.all(Object.keys(ART).map((id) => new Promise((done) => {
-    const img = new Image();
+  // There are two looks: 'ink' is the drawings as they are, with dark outlines, and 'felt' is the same ones cut and sewn.
+  const PX = 256; // the size each picture is kept at
+  let felt = false, want = 'ink';
+  const looks = { ink: { pics: {}, urls: {}, making: {} }, felt: { pics: {}, urls: {}, making: {} } };
+  let pics = looks.ink.pics;
+  const svg = (inner) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="' + PX + '" height="' + PX + '" viewBox="0 0 100 100">' + inner + '</svg>');
+  // For <img>. A felt picture that isn't made yet shows as the plain drawing until it is.
+  const uri = (id, look) => looks[look || (felt ? 'felt' : 'ink')].urls[id] || looks.ink.urls[id] || (looks.ink.urls[id] = svg(ART[id]));
+  // Make one picture in one look, once
+  const make = (look, id) => looks[look].making[id] || (looks[look].making[id] = new Promise((done) => {
+    const img = new Image(), to = looks[look];
     img.onload = () => {
       const c = document.createElement('canvas');
       c.width = c.height = PX;
       c.getContext('2d').drawImage(img, 0, 0, PX, PX);
-      pics[id] = Felt.finish(c, 2.4);
-      done();
+      to.pics[id] = look === 'felt' ? Felt.finish(c, 2.4) : c;
+      if (look === 'ink') { done(); return; }
+      try { c.toBlob((b) => { if (b) to.urls[id] = URL.createObjectURL(b); done(); }); } catch (e) { done(); }
     };
     img.onerror = done;
-    img.src = svg(id);
-  })));
-  const dressed = ready.then(() => Promise.all(Object.keys(pics).map((id) => new Promise((done) => {
-    pics[id].toBlob((b) => { if (b) urls[id] = URL.createObjectURL(b); done(); });
-  }))));
+    img.src = look === 'felt' ? svg(Felt.cut(ART[id])) : uri(id, 'ink');
+  }));
+  // Change the look once all its pictures are made, unless the player has changed their mind by then
+  function setLook(look) {
+    want = look;
+    return Promise.all(Object.keys(ART).map((id) => make(look, id))).then(() => {
+      if (want !== look) return false;
+      felt = look === 'felt'; pics = looks[look].pics; INK = felt ? '#4a322b' : '#15110f'; cache = {}; return true;
+    });
+  }
   function pic(c, id, cx, cy, size) {
     if (pics[id]) c.drawImage(pics[id], cx - size / 2, cy - size / 2, size, size);
   }
@@ -48,6 +57,11 @@
   function raise(c, on) { c.shadowColor = on ? 'rgba(58,22,30,.38)' : 'transparent'; c.shadowBlur = 3.2 * sewing; c.shadowOffsetX = 0.6 * sewing; c.shadowOffsetY = 1.7 * sewing; }
   // Fill the current path like a piece of felt. small: too little to stitch around.
   function paint(c, fill, width, stroke, small) {
+    if (!felt) {
+      if (fill) { c.fillStyle = fill; c.fill(); }
+      if (width !== 0) { c.lineWidth = width || 2.5; c.strokeStyle = stroke || INK; c.stroke(); }
+      return;
+    }
     if (fill) { const up = sewing && !fill.startsWith('rgba'); if (up) raise(c, true); c.fillStyle = fill; c.fill(); if (up) raise(c, false); }
     if (width === 0) return;
     if (sewing && fill && !small && !(width < 2.5)) { // whip stitches: short threads over the edge
@@ -62,7 +76,7 @@
     pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])));
     const seam = sewing && width <= 2, thick = sewing && width >= 6;
     if (seam) c.setLineDash([4.5, 3.6]); if (thick) raise(c, true);
-    c.lineWidth = width; c.strokeStyle = stroke || Felt.SEAM; c.stroke();
+    c.lineWidth = width; c.strokeStyle = stroke || (felt ? Felt.SEAM : INK); c.stroke();
     if (seam) c.setLineDash([]); if (thick) raise(c, false);
   }
   function oval(c, x, y, rx, ry, fill, width, stroke) {
@@ -140,7 +154,7 @@
     const ridge = (a, b, d) => {
       const m = mid(a, b, d);
       c.beginPath(); c.moveTo(a[0], a[1]); c.quadraticCurveTo(m[0], m[1], b[0], b[1]);
-      c.lineWidth = 7.5; c.strokeStyle = Felt.edge(col.ridge); raise(c, true); c.stroke(); raise(c, false);
+      c.lineWidth = felt ? 7.5 : 9; c.strokeStyle = felt ? Felt.edge(col.ridge) : INK; raise(c, true); c.stroke(); raise(c, false);
       c.lineWidth = 4.5; c.strokeStyle = col.ridge; c.stroke();
     };
     ridge(R0, D, 5); ridge(R1, B, 5); ridge(R1, C, 5); ridge(R0, R1, sag);
@@ -344,7 +358,7 @@
     },
     bush(c) {
       [[-24, -9, 19], [23, -9, 18], [0, -14, 23]].forEach((k) => oval(c, k[0], k[1], k[2], k[2] * 0.82, '#5aa24a', 2.6));
-      [[-28, -16], [-4, -24], [20, -16]].forEach((k) => line(c, [[k[0], k[1]], [k[0] + 7, k[1] - 3]], 2.6, '#a5dc90'));
+      [[-28, -16], [-4, -24], [20, -16]].forEach((k) => line(c, [[k[0], k[1]], [k[0] + 7, k[1] - 3]], 2.6, felt ? '#a5dc90' : '#8fce78'));
     },
     cart(c) {
       // Jang's handcart, drawn around the middle of its wheels
@@ -388,8 +402,8 @@
       const c = cv.getContext('2d');
       c.scale(SCALE, SCALE); c.translate(ox, oy);
       c.lineJoin = c.lineCap = 'round';
-      const was = sewing; sewing = SCALE; fn(c); sewing = was;
-      Felt.finish(cv, SCALE);
+      const was = sewing; sewing = felt ? SCALE : 0; fn(c); sewing = was;
+      if (felt) Felt.finish(cv, SCALE);
       s = cache[key] = { cv, w, h, ox, oy };
     }
     return s;
@@ -402,7 +416,10 @@
     } else c.drawImage(s.cv, x - s.ox, y - s.oy, s.w, s.h);
   }
   // Anything else worth sewing once and stamping often: key names it, and it's drawn around (ox, oy)
-  function patch(c, key, w, h, ox, oy, x, y, fn) { stamp(c, sprite(key, w, h, ox, oy, fn), x, y); }
+  function patch(c, key, w, h, ox, oy, x, y, fn) {
+    if (!felt) { c.save(); c.translate(x, y); fn(c); c.restore(); return; }
+    stamp(c, sprite(key, w, h, ox, oy, fn), x, y);
+  }
   function building(c, type, size, x, y, squash) {
     const w = (size[0] + size[1]) * HW + 60, h = (size[0] + size[1]) * HH + 175;
     const s = sprite(type, w, h, size[1] * HW + 30, 160, DRAW[type]);
@@ -436,7 +453,7 @@
     // Stepping deck from the bank to the door
     const deck = [P(x + 1.2, y - 1.5, 12), P(x + 2.5, y - 1.5, 12), P(x + 2.5, y + 1.5, 12), P(x + 1.2, y + 1.5, 12)];
     [[2.4, -1.4], [2.4, 1.4]].forEach(([u, v]) => { line(c, [P(x + u, y + v, -6), P(x + u, y + v, 10)], 8); line(c, [P(x + u, y + v, -6), P(x + u, y + v, 10)], 4, '#94602f'); });
-    const d0 = P(x, y); patch(c, 'deck', 230, 130, 45, 40, d0[0], d0[1], (k) => { poly(k, deck.map((q) => [q[0] - d0[0], q[1] - d0[1]]), '#dba566'); for (let i = 1; i < 8; i++) line(k, [P(1.2, -1.5 + i * 0.375, 12), P(2.5, -1.5 + i * 0.375, 12)], 1.6, '#94602f'); });
+    const d0 = P(x, y); patch(c, 'deck', 230, 130, 45, 40, d0[0], d0[1], (k) => { poly(k, deck.map((q) => [q[0] - d0[0], q[1] - d0[1]]), '#dba566'); for (let i = 1; i < 8; i++) line(k, [P(1.2, -1.5 + i * 0.375, 12), P(2.5, -1.5 + i * 0.375, 12)], 1.6, felt ? '#94602f' : '#b57a45'); });
     building(c, 'watermill', [2, 2], x, y, squash);
     line(c, [P(x + 0.85, y + 1.9, 26), P(x + 0.85, y + 2.3, 26)], 11); line(c, [P(x + 0.85, y + 1.9, 26), P(x + 0.85, y + 2.3, 26)], 6, '#94602f');
     onFront(c, x + 0.85, y + 2.3, 26, () => wheel(c, 0, 0, 42, a));
@@ -487,18 +504,22 @@
       if (!owned.includes(r.id)) return;
       diamond(c, r.x, r.y, r.x + 7, r.y + 7, '#b5e08c');
       for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++) if ((r.x + i + r.y + j) % 2) diamond(c, r.x + i, r.y + j, r.x + i + 1, r.y + j + 1, '#abd982');
-      c.setLineDash([9, 7]); poly(c, [[0.18, 0.18], [6.82, 0.18], [6.82, 6.82], [0.18, 6.82]].map((q) => P(r.x + q[0], r.y + q[1])), null, 2.2, '#86bd64'); c.setLineDash([]);
+      if (felt) { c.setLineDash([9, 7]); poly(c, [[0.18, 0.18], [6.82, 0.18], [6.82, 6.82], [0.18, 6.82]].map((q) => P(r.x + q[0], r.y + q[1])), null, 2.2, '#86bd64'); c.setLineDash([]); }
     });
-    // Road: a long strip of cloth, sewn down along both sides
-    sew(17.45, 'rgba(58,40,30,.2)', 7); strip(c, 14, 17.4, '#d9b57e'); strip(c, 14.08, 17.32, '#f1d9a6');
-    sew(14.3, '#c99f63', 2.4, [9, 7]); sew(17.1, '#c99f63', 2.4, [9, 7]);
+    // Road. In felt it's a long strip of cloth, sewn down along both sides.
+    if (!felt) { strip(c, 14, 17.4, '#cfa871'); strip(c, 14.12, 17.28, '#f1d9a6'); }
+    else {
+      sew(17.45, 'rgba(58,40,30,.2)', 7); strip(c, 14, 17.4, '#d9b57e'); strip(c, 14.08, 17.32, '#f1d9a6');
+      sew(14.3, '#c99f63', 2.4, [9, 7]); sew(17.1, '#c99f63', 2.4, [9, 7]);
+    }
     for (let i = 0; i < 60; i++) {
       const p = P(-22 + i * 1.15 + rnd(i, 1), 14.5 + rnd(i, 2) * 2.4);
       c.beginPath(); c.ellipse(p[0], p[1], 4 + rnd(i, 3) * 5, 2 + rnd(i, 3) * 2, 0, 0, TAU); c.fillStyle = i % 3 ? '#e4c68c' : '#fbeac2'; c.fill();
     }
     // River
-    strip(c, 18.6, 19, '#d9b87e'); strip(c, 19, 60, '#6cb6e0'); sew(19.05, 'rgba(30,60,90,.22)', 7); sew(19.4, '#d8f0fb', 2.6, [9, 7]);
-    c.lineWidth = 2.6; c.strokeStyle = '#c4e8f8'; c.setLineDash([7, 5]);
+    strip(c, 18.6, 19, '#d9b87e'); strip(c, 19, 60, '#6cb6e0');
+    if (!felt) strip(c, 19, 19.35, '#d8f0fb'); else { sew(19.05, 'rgba(30,60,90,.22)', 7); sew(19.4, '#d8f0fb', 2.6, [9, 7]); }
+    c.lineWidth = felt ? 2.6 : 3; c.strokeStyle = felt ? '#c4e8f8' : '#a9dbf3'; if (felt) c.setLineDash([7, 5]);
     for (let i = 0; i < 150; i++) {
       const y = 20 + rnd(i, 8) * 13, x = -14 + rnd(i, 9) * 52 + (still ? 0 : Math.sin(t * 0.7 + i) * 0.25);
       const a = P(x, y), b = P(x + 0.7, y);
@@ -530,16 +551,16 @@
   }
   function label(c, text, x, y, size, fill, align) {
     c.font = '700 ' + size + 'px Fredoka, Nunito, sans-serif'; c.textAlign = align || 'center'; c.textBaseline = 'middle';
-    c.lineWidth = size * 0.3; c.strokeStyle = '#5b3f35'; c.strokeText(text, x, y); c.fillStyle = fill || '#fff'; c.fillText(text, x, y);
+    c.lineWidth = size * 0.3; c.strokeStyle = felt ? '#5b3f35' : INK; c.strokeText(text, x, y); c.fillStyle = fill || '#fff'; c.fillText(text, x, y);
   }
 
   let wool = null;
   window.TOWN_SCENE = {
-    INK, HW, HH, P, ready, uri, pic, poly, oval, line, rrect, paint, building, plot, wheel, watermill, person, bush: (c, x, y) => patch(c, 'bush', 110, 60, 55, 46, x, y, DRAW.bush), cart: (c) => patch(c, 'cart', 170, 130, 90, 100, 0, 0, DRAW.cart), ground, bubble, label, diamond, rnd,
+    get INK() { return INK; }, get felt() { return felt; }, HW, HH, P, setLook, make, uri, pic, poly, oval, line, rrect, paint, building, plot, wheel, watermill, person, bush: (c, x, y) => patch(c, 'bush', 110, 60, 55, 46, x, y, DRAW.bush), cart: (c) => patch(c, 'cart', 170, 130, 90, 100, 0, 0, DRAW.cart), ground, bubble, label, diamond, rnd,
     // Draw something live with the same stitches and shadows a sprite gets
-    sew(scale, fn) { const was = sewing; sewing = scale; fn(); sewing = was; },
-    dressed, patch, clearSprites: () => { cache = {}; },
+    sew(scale, fn) { const was = sewing; sewing = felt ? scale : 0; fn(); sewing = was; },
+    patch, clearSprites: () => { cache = {}; },
     // Lay fibres over something drawn live, such as a lesson's backdrop
-    weave(c, x, y, w, h) { c.save(); c.scale(0.6, 0.6); c.fillStyle = wool = wool || c.createPattern(Felt.tile, 'repeat'); c.fillRect(x / 0.6, y / 0.6, w / 0.6, h / 0.6); c.restore(); }
+    weave(c, x, y, w, h) { if (!felt) return; c.save(); c.scale(0.6, 0.6); c.fillStyle = wool = wool || c.createPattern(Felt.tile, 'repeat'); c.fillRect(x / 0.6, y / 0.6, w / 0.6, h / 0.6); c.restore(); }
   };
 })();

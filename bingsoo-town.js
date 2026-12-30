@@ -3,7 +3,7 @@
    Everything runs on saved clock times, so crops and kitchens keep going while the page is closed. */
 (() => {
   'use strict';
-  const { P, HW, HH, pic, label, bubble, INK } = window.TOWN_SCENE;
+  const { P, HW, HH, pic, label, bubble } = window.TOWN_SCENE;
   const Scene = window.TOWN_SCENE;
   const Lesson = window.TOWN_LESSON, JOBS = Lesson.JOBS, FOLK = window.TOWN_FOLK, HUNGRY = window.TOWN_HUNGRY, HEARTS = window.TOWN_HEARTS, KNACKS = window.TOWN_KNACKS, STORIES = window.TOWN_STORIES, QUIET = window.TOWN_QUIET;
   const $ = (id) => document.getElementById(id);
@@ -1194,13 +1194,28 @@
     menu() {
       return '<h2 id="sheet-title">Rosy Bingsoo Town</h2><p>' + (!Cloud.on ? 'Your town saves by itself in this browser' : Cloud.failed ? 'Your town isn’t saving right now' : 'Your town saves by itself to your Claude account') + ', and keeps growing while you’re away.</p><div class="row">' +
         '<button type="button" class="btn btn-pink" data-do="sound">Sound: ' + (S.sound ? 'on' : 'off') + '</button><a class="btn" style="color:inherit;text-decoration:none" href="https://totallynormalchristians.com">Totally Normal Christians</a>' +
-        '<button type="button" class="btn" data-do="reset-ask">Start over</button></div>';
+        '<button type="button" class="btn" data-do="reset-ask">Start over</button></div><h3>How your town looks</h3><div class="tiles looks">' + lookTile('ink', 'Drawn') + lookTile('felt', 'Felt') + '</div>';
     },
     reset() {
       return '<h2 id="sheet-title">Start over?</h2><p>This clears your whole town and can’t be undone.</p><div class="row"><button type="button" class="btn" data-do="close">Keep my town</button><button type="button" class="btn btn-pink" data-do="reset">Yes, start over</button></div>';
     }
   };
+  // The two looks. Felt is bought once, and after that both are free to wear.
+  const FELT_COST = 500;
+  function lookTile(look, name) {
+    const mine = look === 'ink' || S.felt, on = mine && (S.look || 'ink') === look;
+    return '<button type="button" class="tile' + (on ? ' on' : '') + '" data-do="look" data-id="' + look + '"' + (mine ? ' aria-pressed="' + on + '"' : S.coins < FELT_COST ? ' disabled' : '') + '>' +
+      '<img src="' + Scene.uri('bowl_redbean', look) + '" alt="" data-art="bowl_redbean" data-look="' + look + '">' + name + (mine ? '<small>' + (on ? 'On' : 'Tap to use') + '</small>' : coin(FELT_COST)) + '</button>';
+  }
+  function wear(look) {
+    if (look === 'felt' && !S.felt) {
+      if (S.coins < FELT_COST) return;
+      S.coins -= FELT_COST; S.felt = true; sound('level'); toast('Felt is yours! Switch back and forth any time.');
+    } else sound('pop');
+    S.look = look; after(); dress();
+  }
   function openSheet(name, arg, world, room) {
+    if (name === 'menu') Scene.make('felt', 'bowl_redbean').then(hang);
     sheet = { name, arg }; sheetSig = '';
     $('sheet').hidden = true; void $('sheet').offsetWidth; $('sheet').hidden = false; $('dock').hidden = true;
     renderSheet(); $('sheet').scrollTop = 0;
@@ -1252,7 +1267,7 @@
   // Draw a different town from scratch: after starting over, or when a saved one arrives
   function showTown() {
     Lesson.stop(); $('modal').hidden = true; if (ghost) { ghost = null; placingBar(); }
-    evening = false; cheer = null; travelerX = null; Object.keys(at).forEach((k) => delete at[k]); pops = []; bits = []; leaving = []; closeSheet(); home(); hud();
+    evening = false; cheer = null; travelerX = null; Object.keys(at).forEach((k) => delete at[k]); pops = []; bits = []; leaving = []; closeSheet(); home(); hud(); dress();
   }
 
   document.addEventListener('click', (e) => {
@@ -1278,6 +1293,7 @@
       crate() { fillCrate(+id); },
       buy() { startPlacing(id); }, move() { startPlacing(a.type, a); }, sell() { sell(a); }, land() { buyLand(id); },
       sound() { S.sound = !S.sound; after(); sound('pop'); },
+      look() { wear(id); },
       'reset-ask'() { openSheet('reset'); },
       reset() { const n = (S.resets || 0) + 1; S = fresh(); S.resets = n; showTown(); save(); welcome(); },
       'play-anyway'() { $('modal').hidden = true; if (!S.welcomed) welcome(); }
@@ -1445,8 +1461,8 @@
     if (o.type === 'shaver') { // the crank wheel
       const x = p[0] + 40, y = p[1] - 62, a = job && !still ? t * 7 : 0.6;
       Scene.oval(c, x, y, 12, 20, null, 6.5); Scene.oval(c, x, y, 12, 20, null, 3, '#f6c445');
-      for (let i = 0; i < 2; i++) { const q = a + i * Math.PI / 2; Scene.line(c, [[x - Math.cos(q) * 11, y - Math.sin(q) * 19], [x + Math.cos(q) * 11, y + Math.sin(q) * 19]], 3, INK); }
-      const hx = x + Math.cos(a) * 11, hy = y + Math.sin(a) * 19; Scene.line(c, [[hx, hy], [hx + 11, hy + 4]], 8, INK); Scene.line(c, [[hx, hy], [hx + 11, hy + 4]], 4, '#e84a8a');
+      for (let i = 0; i < 2; i++) { const q = a + i * Math.PI / 2; Scene.line(c, [[x - Math.cos(q) * 11, y - Math.sin(q) * 19], [x + Math.cos(q) * 11, y + Math.sin(q) * 19]], 3, Scene.INK); }
+      const hx = x + Math.cos(a) * 11, hy = y + Math.sin(a) * 19; Scene.line(c, [[hx, hy], [hx + 11, hy + 4]], 8, Scene.INK); Scene.line(c, [[hx, hy], [hx + 11, hy + 4]], 4, '#e84a8a');
       if (job && !still) for (let i = 0; i < 5; i++) { const k = (t * 1.6 + i / 5) % 1; Scene.oval(c, p[0] + Math.sin(i * 9) * 16, p[1] - 34 + k * 22, 2.6, 2.6, '#fff', 1, '#9cc3ea'); }
     }
     if (o.type === 'pot' && !still) for (let i = 0; i < 3; i++) {
@@ -1455,7 +1471,7 @@
     }
     if (o.type === 'mortar') { // the mallet
       const k = job && !still ? Math.abs(Math.sin(t * 5)) : 0.75, x = p[0] - 2, y = p[1] - 42 - k * 26;
-      Scene.patch(c, 'mallet', 80, 52, 58, 30, x, y, (m) => { Scene.line(m, [[0, 0], [-46, -12]], 9, INK); Scene.line(m, [[0, 0], [-46, -12]], 5.5, '#d99a4e'); Scene.rrect(m, -11, -15, 22, 24, 5, '#b57a45', 2.5); });
+      Scene.patch(c, 'mallet', 80, 52, 58, 30, x, y, (m) => { Scene.line(m, [[0, 0], [-46, -12]], 9, Scene.INK); Scene.line(m, [[0, 0], [-46, -12]], Scene.felt ? 5.5 : 4.5, '#d99a4e'); Scene.rrect(m, -11, -15, 22, 24, 5, '#b57a45', 2.5); });
     }
   }
   function ring(c, x, y, f) {
@@ -1527,7 +1543,7 @@
     }
     daylight(c, view); drawMissing(c, t); drawBubbles(c, t); drawEffects(c, dt);
   }
-  function label2(c, text, x, y, size) { c.font = '700 ' + size + 'px Fredoka, Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText(text, x, y); }
+  function label2(c, text, x, y, size) { c.font = '700 ' + size + 'px Fredoka, Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = Scene.INK; c.fillText(text, x, y); }
 
   function drawRoad(c, t, dt) {
     let travelerDraw = null; // nearest to us, so drawn last
@@ -1646,16 +1662,21 @@
   }
   function hang() {
     document.querySelectorAll('[data-pic]').forEach((e) => { if (e.tagName === 'IMG') e.src = Scene.uri(e.dataset.pic); else e.style.backgroundImage = 'url("' + Scene.uri(e.dataset.pic).replace(/'/g, '%27') + '")'; });
-    document.querySelectorAll('img[data-art]').forEach((e) => { e.src = Scene.uri(e.dataset.art); });
+    document.querySelectorAll('img[data-art]').forEach((e) => { e.src = Scene.uri(e.dataset.art, e.dataset.look); });
   }
-  hang(); Scene.dressed.then(hang); // again once the felt is ready
+  // Put the whole game, page and all, in the look this town has chosen
+  function dress() {
+    const look = S.felt && S.look === 'felt' ? 'felt' : 'ink';
+    return Scene.setLook(look).then((on) => { if (on) { document.documentElement.classList.toggle('felt', look === 'felt'); hang(); sheetSig = ''; renderSheet(); } return on; });
+  }
+  hang();
   window.addEventListener('resize', resize);
   resize(); home(); hud();
   if (Cloud.on) {
     openModal('<div class="art" data-finding>' + img('eun') + '</div><h2 id="modal-title">Finding your town…</h2>');
     Cloud.start();
   } else if (!S.welcomed) welcome();
-  Scene.ready.then(() => { Scene.clearSprites(); requestAnimationFrame(frame); });
+  dress().then(() => requestAnimationFrame(frame));
   if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 14px Fredoka'), document.fonts.load('700 10px Gaegu')]).then(Scene.clearSprites, () => {});
 
   // For automated tests only
