@@ -178,6 +178,28 @@ window.TOWN_HEARTS = {
       ['It’s not small. You have a name, and we know it.', 'Kkeutsun. With two K’s! Thank you. I’m going to stand a bit taller today.'],
       ['You’re being too sensitive.', 'Probably. I’ll go and be less.'],
       ['Which customer? I’ll throw them out!', 'Oh no, please don’t! They were lovely about the ice.']] }
+  },
+  samwol: {
+    loves: 'bowl_injeolmi',
+    chats: ['Samwol was named for the third month, because that’s when you plant.', 'Samwol grew the best soybeans in her valley. One bite of injeolmi bingsoo and she goes quiet.', 'Samwol talks to the seedlings. She’s far more polite to them than to people.'],
+    talks: [
+      { say: 'I shouted at the boy who stepped on the seedlings. He cried. It was four seedlings. I had four HUNDRED rows, once.', fact: 'Samwol lost her whole field to the river in a flood.', replies: [
+        ['Four hundred rows. That’s a lot to lose.', 'Every one of them. ... Nobody’s let me say the number before. I’ll go and find that boy.'],
+        ['You can’t shout at children!', 'I KNOW that! You think I don’t know that?'],
+        ['They’re only plants, they’ll grow back.', 'Some of them do. Some of them end up in the sea.']] },
+      { say: 'I get so angry that my ears ring. Then it’s gone, and everyone’s looking at me, and I’m the only one who’s surprised.', fact: 'Samwol’s temper frightens her as much as anyone.', replies: [
+        ['That sounds scary for you, too. What’s it like just before?', 'Hot. In my hands, first. ... Huh. So I’d have a moment, if I watched my hands.'],
+        ['Just count to ten.', 'I get to three.'],
+        ['Well, people do deserve it sometimes.', 'Don’t hand me that. I’ll use it.']] },
+      { say: 'I heard the river last night, and went out to check on it in my nightclothes. It hadn’t moved. I stood there until it got light.', fact: 'Samwol still gets up at night to check on the river.', replies: [
+        ['Wake me next time. We’ll check on it together.', 'In the middle of the night? You’re as daft as I am. ... All right. I’ll throw a pebble at your window.'],
+        ['It won’t flood again.', 'That’s just what they told us the first time.'],
+        ['You need your sleep for work.', 'I do. You tell the river.']] }
+    ],
+    again: { say: 'The clouds are the wrong colour today. I’ve snapped at three people, and one of them was a scarecrow.', replies: [
+      ['Come and look at the sky with me for a minute.', 'Hm. ... It’s only rain, isn’t it? The useful kind. I’d better go and say sorry to that scarecrow.'],
+      ['Stop worrying about the weather.', 'I’m a farmer. That’s the whole job.'],
+      ['Stay away from people until you’ve calmed down.', 'That’s what I’ve been doing for two years. It doesn’t calm anything down.']] }
   }
 };
 
@@ -281,6 +303,20 @@ window.TOWN_HEARTS = {
       kind: ['You said my name from all the way across the road. I heard it the whole day.', 'I sat up front at the feast. I didn’t wash one dish. It was very hard and very nice.', 'I think I’m getting louder! Is it bothering you? ... No? Good!', 'There’s a girl who sits by the river, and nobody looks at her. I looked. You showed me how.'],
       pray: 'For Kkeutsun, and everyone who feels invisible',
       idea: { effect: 'guests', name: 'Every customer’s name', say: 'I know all their names, you know. Every customer we’ve ever had. What if I stood at the front and said good morning to each one, by name? I think some of them have never had that.' }
+    },
+    samwol: {
+      kind: ['I got hot in the hands today, so I put them in the dirt. It worked! Don’t tell anyone it was that easy.', 'You asked how many rows. Everybody else asked if I was over it.', 'I slept right through the rain. The whole night! I woke up cross that I’d missed it.', 'I planted something that takes three years to fruit. I just thought you ought to know.'],
+      pray: 'For Samwol, and everyone who lost it all in a single night',
+      hard: { missing: true, places: ['bush'], gone: 'There was shouting in the garden before breakfast, and now nobody can find Samwol.', hint: 'She’ll have gone somewhere to be ashamed by herself. Try the bushes by the river.', found: [
+        { say: 'Don’t look at me. I threw a hoe. Not AT anybody. But I threw it, and a little girl in the queue flinched. I can’t go back in there.', replies: [
+          ['You can’t throw things. And you can come back and say sorry. Both are true.', 'Both. ... I keep thinking it’s one or the other. I’ll say it to her first, before I lose my nerve.'],
+          ['It’s fine, nobody minded.', 'I saw her face. Don’t tell me it’s fine.'],
+          ['What is WRONG with you?', 'If I knew that, I’d dig it up.']] },
+        { say: 'I left before I said it this time. That’s something, isn’t it? I just couldn’t work out how to come back in afterwards.', replies: [
+          ['That’s a lot more than something. Coming back is easy: supper’s hot, and your seat’s empty.', 'No speech? No “we need to talk”? ... Is it the good soup? Move over, I’m coming.'],
+          ['You still walked out on us.', 'I did. It was that or the hoe.'],
+          ['Next time just stay calm.', 'Oh, calm! Why did I never think of calm!']] }] },
+      idea: { effect: 'peace', name: 'The rows by the road', say: 'My mother never picked the edges of a field. She left them for whoever was passing, so they could take some with their heads up. Let’s leave ours. It does me good to grow something that isn’t for selling.' }
     }
   };
   Object.keys(more).forEach((who) => Object.assign(window.TOWN_HEARTS[who], more[who]));
@@ -297,3 +333,110 @@ window.TOWN_KNACKS = {
   shop: { name: 'Everything within reach', say: 'I walk round this table four hundred times a day. I moved the beans next to the ice for one morning, just to try it, and I was done before the queue was.' },
   counter: { name: 'A word for each person waiting', say: 'It’s not the waiting that folks mind, it’s being forgotten. If I tell each one “I see you, you’re next but two,” they’ll wait twice as long and smile about it.' }
 };
+
+// Where the evening jar went, told the next morning
+window.TOWN_JAR = [
+  'The jar bought medicine for the widow’s boy. Nobody’s said who it came from.',
+  'The jar is empty this morning. Somebody down by the bridge has a new pair of shoes.',
+  'The old priest took the jar round last night. Three families had hot soup.',
+  'The jar paid for a stranger’s bed at the inn. It rained all night, too.',
+  'Whoever took from the jar left a pressed flower in it.'
+];
+
+// Everyday talks, one a day, that carry on from the last one. These are the main way that trust grows once the first few
+// facts (`chats`) are shared. Each is [what they say, [your reply, their answer], [another reply, their answer]]. Neither
+// reply is wrong, but the FIRST one draws them out more (the game mixes the order). `after` joins what you know about them.
+window.TOWN_STORIES = {
+  dolsoe: { after: 'Dolsoe carved a little boat with a real mast. It sits in the shop window.', talks: [
+    ['I found a nice bit of driftwood this morning. I’ve been carrying it about like a baby.', ['What do you think it wants to be?', 'Funny you’d ask it like that. A boat, I’d say. It’s got the belly for it.'], ['Is it for the fire?', 'The FIRE? Don’t listen, wood.']],
+    ['I’ve started on the boat. I cut the front too short, so now it looks surprised.', ['Show me! I like it surprised.', 'You do? ... I was going to start over. I think I’ll leave it.'], ['You can always sand it down.', 'I could. I’ll have a think.']],
+    ['That song I hum? You sang it back to me from across the shop yesterday. You had the middle wrong.', ['Then teach me the middle.', 'It goes down there, not up. Like the river does at the second bend. That’s it! That’s it exactly.'], ['It’s a catchy one.', 'It is. It’s been stuck in me for thirty years.']],
+    ['My hands were shaking too much to carve today. So I just held it for a bit.', ['Holding it counts. Sit here and hold it with me around.', 'Yeah. All right. ... They’re a bit better already. Don’t make a fuss about it.'], ['There’s always tomorrow.', 'That’s what I told the boat.']],
+    ['It needs a mast. I tried a chopstick. It looks like a boat somebody ate noodles with.', ['What did the masts look like on the ferry?', 'We never had one! We had a pole and my big shoulders. ... Huh. So I can make up any mast I please.'], ['I’ll look out for a good stick.', 'A straight one, mind. And not from the soup.']],
+    ['It floats! I tried it in the wash tub. I shouted so loud that I woke somebody’s baby.', ['I wish I’d been there. Will you float it again for me?', 'Now? Right now? Get the tub!'], ['Well done, Dolsoe.', 'It is well done, isn’t it? I haven’t said that about something of mine for a while.']],
+    ['It’s finished. I thought I’d want to sell it. I don’t. Would it look daft in the shop window?', ['It belongs there. It’s part of the place, like you are.', '... I’ll just go and dust the window, then. There’s something in the air in here.'], ['Not daft at all.', 'Front and centre, or off to the side? No. Front and centre.']]
+  ] },
+  boksun: { after: 'A family of sparrows lives over Boksun’s door. She named them all after soups.', talks: [
+    ['There’s one sparrow who always waits until the others have gone. I save her the biggest crumb.', ['What do you like about that one?', 'She’s scared, and she comes anyway. Every single day.'], ['Lucky bird.', 'She doesn’t know she’s lucky yet. I’m working on it.']],
+    ['I’ve named the careful sparrow. She’s Miyeok, like the seaweed soup. It’s what you have on your birthday.', ['Why a birthday soup?', 'I thought she might not have had one before. So now every day’s a bit like it.'], ['Hello, Miyeok!', 'Shh, softer than that. ... There, she didn’t even hop.']],
+    ['Miyeok brought a friend. He’s very loud and he sits on my head. I’m calling him Kimchi Stew.', ['You let him sit on your head?', 'I didn’t LET him. But I wasn’t frightened either. Isn’t that strange? Something jumped at me and I laughed.'], ['It suits him.', 'He’s spicy and he gets everywhere.']],
+    ['They’re carrying straw to the beam over my door. I’ve been going in and out sideways so I don’t bother them.', ['They must think it’s a safe door.', 'My door? ... They could have picked any door in the whole town.'], ['Do you need the ladder moved?', 'Yes, please. Slowly. Kimchi Stew has opinions.']],
+    ['There are four eggs. I only looked once. I counted fast.', ['How did it feel, seeing them?', 'Like holding my breath, but the good kind. I didn’t know that there was a good kind.'], ['Four! That’s a full house.', 'I’ve got the names picked already. All soups.']],
+    ['It was windy last night. I sat under the nest with my arms up for a good hour. My arms are useless today.', ['You kept watch over them. Who kept watch over you?', 'Oh. ... Well, there was a light on in the shop. I could see it from there. I think that was you.'], ['I’ll carry the heavy things today.', 'Thank you. I’m not even going to argue.']],
+    ['They flew! All four of them! Radish Soup fell in the flowers first, and then he flew.', ['Are you sad to see them go?', 'I thought I would be. But they’ve come back for supper. You can go, and still come back. I never knew it could work like that.'], ['You did a good job with them.', 'I only gave them crumbs and kept quiet. ... Maybe that’s most of it.']]
+  ] },
+  mandeok: { after: 'Mandeok and the rooster made peace. They watch the sun come up together.', talks: [
+    ['I beat the rooster again today. I was up, washed and dressed before he’d opened one eye.', ['What do you do with all that quiet?', 'I sweep. I look at the roofs. I say good morning to my wife. Then I go and gloat at the rooster.'], ['Don’t you ever sleep in?', 'I did once, in the year of the big snow. I didn’t care for it.']],
+    ['The rooster crowed at midnight. MIDNIGHT. He’s cheating.', ['Is he winning, then?', 'He is not! I got up and swept at midnight, just to show him. I’m quite tired, as it happens.'], ['Maybe he had a bad dream.', 'Hm. I hadn’t thought about it from his side.']],
+    ['See that roof by the bend? That’s one of mine. Twenty-two years, and not one drip.', ['How do you make one last that long?', 'You lay every bundle as if you’ll be the one sleeping under it. That’s the whole trick. Nobody ever asks me the trick.'], ['It’s a handsome roof.', 'It is. She’s a handsome old roof.']],
+    ['A young fellow asked me to show him how to tie straw. He holds it like a wet cat.', ['Do you like teaching him?', 'I do, you know. My hands are slow now, but slow’s just right for showing somebody.'], ['He’ll get better at it.', 'He can’t get worse!']],
+    ['The rooster’s limping. I only noticed because he was late. I’ve put some straw down for him. Don’t read anything into it.', ['You’re fond of him.', 'I am NOT. ... He’s an old fellow who still gets up every day. I’ve got some respect for that. That’s all it is.'], ['That was good of you.', 'It was only straw. I happen to be very good with straw.']],
+    ['That lad finished his first bundle. It was crooked. I told him my first one was worse, and that’s the truth.', ['Who told you that, when you were starting?', 'My father-in-law. He’d hold it up to the light and say, “Well, the birds will like it.” I’d forgotten that! I’d clean forgotten.'], ['He’s lucky to have you.', 'Hm! Well. Somebody has to know it when I’m gone.']],
+    ['I sat out with the rooster this morning. He didn’t crow, and I didn’t gloat. We just watched it get light.', ['Can I come and sit with you both tomorrow?', 'You’d have to be up early. ... I’ll knock for you. I’ll bring the warm rice water. Three of us! What a crowd.'], ['That sounds peaceful.', 'It was. Don’t tell anyone, I’ve a feud to keep up.']]
+  ] },
+  suni: { after: 'Suni can read now, and she’s halfway through writing a book about eleven villages.', talks: [
+    ['I read a whole sign today! It said “no fishing.” I was so happy that I nearly went fishing.', ['Read me something else! What about that one?', '“Rosy ... Bing ... soo.” Oh, that’s US! We’re written down!'], ['That’s a big step.', 'It was two words. But they were two whole words!']],
+    ['Some letters look like little people. This one’s got a hat. This one’s sitting down because her feet hurt.', ['Which one looks like you?', 'This one, with her arms out. She’s either waving or falling over. I’m usually both.'], ['That’s a good way to remember them.', 'It’s the only way I remember anyone.']],
+    ['I tried to write my name. It came out as “Sunny.” I’m not sure I mind.', ['Can I see it? I’d like to keep it.', 'Keep it? It’s got a smudge. ... Nobody’s ever kept something I wrote. I mean, I never wrote anything. But still!'], ['It’s close enough!', 'It is! And it’s cheerful.']],
+    ['I got stuck on a long word for the whole of lunch. I threw the page in the river, and then I had to go and get it.', ['Show me the word. We’ll break it into bits.', 'It’s “neigh ... bour ... hood.” All that fuss, and I’ve been living in one the entire time!'], ['Everyone gets stuck sometimes.', 'Do they? Even the ones with the big books? Good.']],
+    ['Did you know you can write down how people talk? I wrote “aigo” just the way the grandmothers say it in my fourth village.', ['What else did they say in the fourth village?', '“Eat first, cry after.” I haven’t thought of that in years. I’m going to write that one down too.'], ['I like how that sounds.', 'It has to be loud. I wrote it extra big.']],
+    ['I’ve got nine pages now. It’s one for each village, and I’m up to number nine. I didn’t mean to. It just kept on coming.', ['What’s the ninth one like?', 'I was sad there. But there was a well with a frog in it, and I’d forgotten the frog! He got a whole page.'], ['Nine pages! That’s nearly a book.', 'Don’t say “book,” I’ll get nervous. It’s a pile.']],
+    ['I’ve finished all eleven. And now there’s one page left over, and I don’t know what to put on it.', ['What about this village?', '... I didn’t count this one. I only count the ones I’ve left. ... Oh. OH. I’m going to need a lot more paper.'], ['Draw the frog again.', 'Yes! He’s earned it.']]
+  ] },
+  chilbok: { after: 'A big grey dog followed Chilbok home and never left. The dog is called Ten.', talks: [
+    ['A dog followed me today. I wasn’t even whistling. A big grey one, with one ear up.', ['What did you do?', 'I said “I haven’t got anything, friend.” And he sat down anyway. I know that feeling, so I sat down too.'], ['Watch out, he may bite.', 'He might. He looks like he’s thinking about it.']],
+    ['The dog’s back. He won’t come close. He just stays where he can see all the ways out.', ['You know what that’s like.', '... Yeah. I told him where the ways out are. It’s only polite.'], ['Try giving him some rice.', 'I did! He waited until I looked away. Fair enough.']],
+    ['He took a sock. One of the nine! I chased him right round the mill, and I was laughing so hard I had to stop.', ['When did you last laugh like that?', 'When my sisters were small, I think. They used to steal my socks too. ... It’s a good sort of being robbed.'], ['Did you get it back?', 'No. So it’s eight now. He seems very happy with it.']],
+    ['He let me touch the ear today. The down one. It’s softer than it looks.', ['How did you get him to trust you?', 'I didn’t do anything. I just kept on being in the same place. That’s hard for me, you know. Staying in the same place.'], ['He’s lucky he found you.', 'I think he’s got it backwards, but I won’t tell him.']],
+    ['There were boots on the road this morning. I was about to run. And the dog just leaned on my leg. The whole dog.', ['And you stayed.', 'I couldn’t move! He weighs as much as a rice sack! ... But yes. I stayed. We both did.'], ['Good dog.', 'The best dog. A very heavy dog.']],
+    ['He needs a name. I can’t go on calling him “friend.” Well, I can. But everyone’s my friend, and then they all turn round.', ['What matters most to you about him?', 'He showed up when I had nine socks and nobody. So he’s ... he’s number ten. Ten! That’s his name!'], ['How about Rice Sack?', 'Ha! He’d never forgive me. He’d still sit on me, though.']],
+    ['Ten slept across my door last night. I slept until the sun was up. I didn’t even know I could do that.', ['You both found a place to stop.', 'Yeah. ... He brought the sock back, too. It’s got more hole than sock. I’m keeping it forever.'], ['You must feel rested.', 'I feel about nine years younger!']]
+  ] },
+  okbun: { after: 'Okbun shared her inn’s broth recipe. The secret is that you make too much of it.', talks: [
+    ['You’re eating standing up. At my inn, nobody was allowed to eat standing up.', ['Then sit with me. What did you serve there?', 'Broth, mostly. People walked for two days for my broth. ... I haven’t made it since. Eat your rice.'], ['I’m in a bit of a hurry.', 'So is everybody. Sit down for four bites. I’ll count them.']],
+    ['Somebody was asking about my broth. I told them I’ve forgotten how. That was a fib.', ['What would it take for you to make it again?', 'A pot. A good fire. And people I’d like to feed. ... I’ve got two of those. No, wait. Three.'], ['Keep your secrets!', 'I shall. But I felt funny about the fib.']],
+    ['I bought the bones. I’m not saying I’m making it. I’m only saying that I own some bones.', ['I’ll peel the radish. Just in case.', 'Just in case! ... Thinner than that. No, thinner. Did nobody ever teach you? Come here.'], ['They’re very nice bones.', 'They are. I made the butcher show me every one he had.']],
+    ['It was wrong. I made it last night and it was wrong. I poured it out for the dogs. They seemed pleased.', ['What was missing?', 'I kept tasting it and tasting it, on my own in the kitchen. ... Do you know, I’ve never once made it alone before.'], ['It takes practice to get it back.', 'Twenty years I made that! Yes, all right. Practice.']],
+    ['There. Try that. Don’t be polite. I can smell polite.', ['It’s wonderful. It tastes like somebody was expecting me.', '... That’s it. That’s what it’s supposed to taste like. Give me the ladle, I need to look at something over there.'], ['A bit more salt?', 'Ha! Honest. Good. You’re right, too.']],
+    ['Everybody had two bowls. One fellow had four. I counted. And do you know, nobody owes me anything for it.', ['How does it feel, giving it when you want to?', 'Light! It’s the same broth, and it’s got no hook in it. I used to give it so that they’d stay. This time I just gave it.'], ['There were no leftovers!', 'Not one drop. I scraped the pot myself.']],
+    ['I’ve written it down for you. The broth. Mind the last line, that’s the important one.', ['“Make too much.” Is that the secret?', 'That’s the secret. If you make just enough, you spend the whole evening counting. And I ought to know.'], ['I’ll keep it safe.', 'Don’t keep it safe. Keep it by the stove, and get soup on it.']]
+  ] },
+  gapdol: { after: 'Gapdol finally has a fourth joke. It’s the best one, and it’s true.', talks: [
+    ['I’m working on a fourth joke. Three’s not enough for a whole career. So: a duck walks into a bingsoo shop ...', ['And then what?', 'I don’t know! That’s as far as the duck’s got! Nobody’s ever asked before. They usually groan at “duck.”'], ['Oh no.', 'See, that’s a groan! We’re halfway there!']],
+    ['The duck orders a red bean bingsoo. The shopkeeper says, “That’ll be two coins.” The duck says ... I’ve got nothing.', ['What would YOU say, if you were the duck?', '“Can I pay you tomorrow?” ... Ha. Huh. That’s not the duck. That’s just me with feathers on.'], ['“Put it on my bill”?', '... That is the oldest joke in the world, and I’m furious that I didn’t get there first.']],
+    ['I tried the duck on the queue. One old fellow laughed so hard that he sat down. The rest looked at the sky.', ['How was it, making him laugh?', 'It was better than winning. And I got to keep it! I’ve still got it, look, it’s right here. Winning never stayed until morning.'], ['One’s a start.', 'One’s a START! That’s going on my sign.']],
+    ['Little Turtle’s got another chip in it. I ought to throw it out. I washed it twice instead.', ['Why do you like that one best?', 'It’s been dropped more than all the others, and it still holds soup. You’ve got to admire that in a bowl.'], ['It’s only a bowl.', 'Shh! It can HEAR you.']],
+    ['A kid asked if I’m always this funny. I said yes. And then I went home, and I was very quiet, for a long time.', ['You can be quiet here, too.', '... Really? I thought I’d be a bit of a waste of space, quiet. ... This is nice. You don’t need me to do the duck?'], ['You ARE funny, though.', 'Thank you! It’s hard work. Nobody tells you it’s hard work.']],
+    ['I’ve been thinking the duck isn’t broke. He’s just scared to come in. So he does the funny walk first, to see if they’ll laugh.', ['And do they let him in?', 'They’d have let him in without the walk. That’s the ... that’s what gets me. The whole time, he could have just come in.'], ['This joke got sad.', 'All the good ones do, in the middle.']],
+    ['Got it. The duck says, “I haven’t got any money.” And the shopkeeper says, “I know. I asked if you wanted beans on it.”', ['Gapdol. That’s not a joke. That’s us.', 'I know it is. It still gets a laugh, though! It’s just that I’m the one laughing. And crying a bit. It’s a very advanced joke.'], ['Ha! That’s your best one!', 'It IS! Number four! Ladies and gentlemen, number four!']]
+  ] },
+  kkeutsun: { after: 'Kkeutsun draws everybody who comes by. There’s one of herself on the wall now, too.', talks: [
+    ['I draw people sometimes, on the backs of old orders. It’s only so that I remember the faces.', ['Could I see one?', 'You want to? ... This is the lady with the blue comb. She always counts her change twice, and then she says sorry.'], ['That’s a clever idea.', 'It’s just the backs. The fronts are important, so I don’t touch those.']],
+    ['I drew the old fellow who sleeps in his chair. He woke up and saw it. I nearly ran away.', ['What did he say?', '“Is that how kind I look?” And I said yes, because it is. He’s got it folded up in his hat now.'], ['I bet he liked it.', 'I think he did. He gave me half a pear.']],
+    ['Somebody asked who did the drawings. I said I didn’t know.', ['Did you want to say it was you?', '... Yes. It was right in my mouth. It’s only one word. It’s funny how heavy “me” is.'], ['You could sign them.', 'Oh! I could do a very small K. In the corner. Under the leaf.']],
+    ['There’s a K on all of them now. Someone thought it was a bug.', ['Make the next K bigger. I’d like to see it.', 'Bigger. ... There. Oh, that’s enormous. It’s the size of a bean! Everyone’s going to see it!'], ['A very artistic bug.', 'That’s what I told them! I mean, I thought it. Quite loudly.']],
+    ['I’ve got sixty-one people now. I laid them all out on the floor. It’s like a feast, only quiet.', ['Who’s missing from the feast?', 'I looked, and I don’t think anyone’s ... oh. Do you mean me? I don’t know what I look like from the outside.'], ['Sixty-one! That’s the whole town.', 'Nearly. There’s a man with a cart who won’t hold still.']],
+    ['I tried to draw myself. I left the face blank. I did the apron very nicely, though.', ['Can I tell you what I see, while you draw?', '... My eyebrows go up when I listen? Do they? ... And I look like somebody who’s about to say something good. ... Say that again, slower.'], ['It’s a very good apron.', 'It’s got all three of the stains.']],
+    ['It’s done. It’s me. I thought it might go up on the wall with the others. Not in the middle.', ['How about right next to the door, where people come in?', 'So I’d be the first one they see? ... The FIRST one! ... All right. All right! Quick, before I change my mind!'], ['Anywhere you like.', 'Next to the lady with the blue comb, then. She’d make room for me.']]
+  ] },
+  samwol: { after: 'Samwol’s scarecrow is called the Magistrate. The birds aren’t scared of him, and neither is she.', talks: [
+    ['That scarecrow’s a disgrace. He’s leaning. He looks like he’s had bad news.', ['Shall we fix him up together?', 'Hm. You hold him and I’ll hit him. With the MALLET. On the POST. What did you think I meant?'], ['He’s doing his best.', 'So was the last one, and look where that got my barley.']],
+    ['I gave the scarecrow a hat, a tall one. Now he looks as if he’s about to raise my taxes. I’m calling him the Magistrate.', ['What would you like to say to him?', 'Oh, plenty. I’ve been saying it all morning. He’s the first one who’s never once interrupted me.'], ['It’s a very fine hat.', 'It’s far too good for him.']],
+    ['The birds are sitting on the Magistrate. Six of them. In a ROW.', ['Are you angry about it?', 'I went out there to be angry. I had my hands all hot for it. And then one of them did its business down his collar, and I had to go and sit down, I was laughing so much.'], ['Maybe he needs a scarier face.', 'I’ll lend him one of mine.']],
+    ['I found a persimmon seedling by the wall. I nearly pulled it up. It’s the wrong place, and it’s the wrong year for it.', ['But you didn’t pull it up.', 'No. Well. It came up through brick. I’m not going to be the one who tells it “no.”'], ['Could you move it somewhere better?', 'I could. In spring. You don’t move a thing when it’s only just got hold.']],
+    ['I was short with that seedling this morning. I went back to say sorry. To a TWIG. What’s happened to me?', ['You came back. That’s the hard part of a sorry.', 'It is, too! Shouting’s easy. It’s walking back over there that’s uphill. ... Good practice, a twig.'], ['Did it forgive you?', 'It put out a leaf. I’m taking that as a yes.']],
+    ['It rained in the night. I heard it, and lay there waiting to be frightened. And I thought, “Good, that’ll save me watering.”', ['That’s a farmer’s thought.', '... It is, isn’t it? That’s what I used to think, before. I wondered where she’d got to, that woman.'], ['It’s good for the beans.', 'It’s VERY good for the beans.']],
+    ['That persimmon won’t fruit for seven years. I worked it out. I’d be a fool to look after a thing for seven years.', ['I’d like to be here for the first one.', 'You’ll have to share it. There’ll only be the one, that first year, and the Magistrate’s birds will want half. ... Seven years. Hm! I’d better sharpen that hoe.'], ['Seven years isn’t so long.', 'Not if the soup’s good.']]
+  ] }
+};
+// Once a story is told, there's still time to sit together. {name} is the helper.
+window.TOWN_QUIET = [
+  'You and {name} shell beans on the back step. Neither of you says much, and it’s nice.',
+  '{name} makes room on the bench, and you watch the river go by.',
+  'You ask {name} how things are, and you get the real answer, not the quick one.',
+  '{name} tells you a story you’ve heard before. It’s a bit longer this time, and better.',
+  'You and {name} share the end of the rice cakes, and argue over who gets the last one. You both lose, and it’s cut in half.',
+  '{name} walks the long way round the garden with you, for no reason at all.',
+  'You tell {name} about your own day for once. {name} listens to every bit of it.',
+  'You and {name} fold the clean cloths. By the end you’re laughing about nothing.'
+];

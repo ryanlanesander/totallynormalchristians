@@ -3,9 +3,9 @@
    Everything runs on saved clock times, so crops and kitchens keep going while the page is closed. */
 (() => {
   'use strict';
-  const { P, HW, HH, pic, label, bubble, INK } = window.TOWN_SCENE;
+  const { P, HW, HH, pic, label, bubble } = window.TOWN_SCENE;
   const Scene = window.TOWN_SCENE;
-  const Lesson = window.TOWN_LESSON, JOBS = Lesson.JOBS, FOLK = window.TOWN_FOLK, HEARTS = window.TOWN_HEARTS, KNACKS = window.TOWN_KNACKS;
+  const Lesson = window.TOWN_LESSON, JOBS = Lesson.JOBS, FOLK = window.TOWN_FOLK, HUNGRY = window.TOWN_HUNGRY, HEARTS = window.TOWN_HEARTS, KNACKS = window.TOWN_KNACKS, STORIES = window.TOWN_STORIES, QUIET = window.TOWN_QUIET;
   const $ = (id) => document.getElementById(id);
   const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -89,13 +89,23 @@
     { id: 'grandpa', name: 'A neighbour', lines: ['Something nice and cold, please.'] },
     { id: 'kid', name: 'A neighbour', lines: ['Yay, bingsoo!'] }
   ];
+  // A second gardener has a place once there are this many plots. One quick gardener keeps about 7 going without a pause
+  // (a plot takes 2 visits, one every 2 seconds or so), so by 10 there's real work for two.
+  const TWO_GARDENERS = 10;
   // Helpers. rest: seconds between jobs for 1, 2 and 3 stars. Each finished job costs WAGE coins.
   const TEAM = { level: 2, rest: [0, 8, 4.5, 2], stays: 180, gap: 60, hire: 15, more: 10, shopRooms: 1, houseRooms: 2 };
   // Trust (0 to `most`) grows slowly and can be lost. `trouble` is the chance of a hard day at no trust, less `ease`
   // for each point, but never under `least`. `slow` is how much longer jobs take: normally, while they're low, and
   // after they've been heard but not yet encouraged. New ideas come at `ideas` points, and only once every talk is done.
   const CARE = { most: 30, ideas: [14, 26], trouble: 0.55, ease: 0.016, least: 0.08, slow: [1, 2.5, 1.5], shaky: 0.35, rest: 45,
-    points: { heard: 0.5, right: 2, wrong: -1, ignored: -1, lost: -2, chat: 0.5, gift: 0.25, favorite: 0.5, back: 3 }, away: 3, thrownOut: 6, takes: [40, 0.2] };
+    points: { heard: 0.5, right: 2, wrong: -1, ignored: -1, lost: -2, chat: 0.5, deeper: 0.75, gift: 0.25, favorite: 0.5, back: 3 }, again: 10, away: 3, thrownOut: 6 };
+  // How merciful the player has been, in S.mercy. It's never shown, so that giving isn't done for a score. Each act adds
+  // or takes away points, and it fades a little every morning, so it follows habits and not just hours played.
+  const MERCY = { most: 80, fade: 0.95, hire: 1, chat: 0.25, gift: 0.25, favorite: 0.5, kind: 1, harsh: -0.5, found: 2, unsought: -1, bowl: 1.5, jar: 30, jarMost: 3, openDoor: 4, thrownOut: -4, home: 4 };
+  // A theft takes a share of the coins, from `least` up to `most` once mercy reaches `full`. The first is never over `first`.
+  const THEFT = { from: 40, least: 0.02, most: 0.2, full: 60, first: 0.03 };
+  const JAR = [0.01, 0.05, 0.1]; // shares of the coins offered for the jar at evening prayer
+  const ASKING = { odds: 0.08, perDay: 2, from: 10, wait: 1.5 }; // hungry people who can't pay, once you've served a few
   // A day, as parts of `secs`: customers stop coming at dusk, helpers go home at night, and then it's evening prayer
   const DAY = { secs: 420, start: 0.04, dusk: 0.76, night: 0.88 };
   const WAIT = { secs: 200, extra: 40, from: 5 }; // how long a customer waits, more for each extra bowl, once you've served a few
@@ -148,7 +158,7 @@
         o('plot', 12, 11), o('plot', 13, 11), o('plot', 12, 12), o('plot', 13, 12), o('plot', 12, 13), o('plot', 13, 13),
         o('blossom', 13, 7), o('flowers', 10, 13), o('flowers', 9, 10)
       ],
-      nextId: 50, guests: [], cart: null, team: [], away: [], ideas: [], day: DAY.start, traveler: null, nextTraveler: 0, v: 4
+      nextId: 50, guests: [], cart: null, team: [], away: [], ideas: [], day: DAY.start, traveler: null, nextTraveler: 0, mercy: 0, v: 5
     };
   }
   let S;
@@ -168,6 +178,10 @@
       S.team.forEach((w) => { w.bond = Math.min(w.bond || 0, 6); w.kind = Math.min(w.talked || 0, 4); w.nights = 1; delete w.gladUntil; });
       delete S.nextLow; delete S.lastLow;
       Object.assign(S, { away: [], ideas: [], day: DAY.start, v: 4 });
+    }
+    if (S.v < 5) { // before mercy was kept track of: a fair guess from what the player has already done
+      S.mercy = S.team.concat(S.away).reduce((n, w) => n + MERCY.hire + MERCY.chat * (w.chats || 0) + MERCY.kind * (w.talked || 0) + MERCY.found * (w.found || 0) + (w.favorite ? MERCY.favorite : 0) + (w.penitent ? MERCY.home : 0), 0);
+      S.v = 5;
     }
   }
   migrate();
@@ -444,6 +458,7 @@
   const CART = [19.2, 15.8];
   const ready = (g) => !!g.want && canPay(g.want);
   const guestPos = (g) => P(walkers[g.id] == null ? seatX(S.guests.indexOf(g)) : walkers[g.id], GUEST_Y);
+  const visitor = (id) => FACES.concat(HUNGRY).find((f) => f.id === id);
   function newGuest(i) {
     const menu = RECIPES.filter((r) => r.at === 'shop' && r.level <= S.level && Object.keys(r.needs).every((n) => {
       const m = recipe(n); return !m || S.objs.some((o) => o.type === m.at);
@@ -452,6 +467,12 @@
     const busy = S.guests.filter((g) => g && g.want).map((g) => g.who);
     const around = FACES.filter((f) => !(f.id === 'jang' && S.level >= 3)), fresh = around.filter((f) => !busy.includes(f.id));
     const who = first ? FACES[0] : pick(fresh.length ? fresh : around); // a long queue can hold two alike
+    const asked = (S.today || {}).asked || 0;
+    if (S.level >= 2 && (S.stats.serve || 0) >= ASKING.from && asked < ASKING.perDay && !S.guests.some((g) => g && g.poor) && Math.random() < ASKING.odds) {
+      const h = pick(HUNGRY), g = { left: WAIT.secs * ASKING.wait, id: S.nextId++, who: h.id, line: pick(h.lines), want: { [pick(menu).out]: 1 }, coins: 0, xp: 0, poor: true };
+      stat('guests'); S.today = Object.assign({}, S.today, { asked: asked + 1 });
+      walkers[g.id] = still ? seatX(i) : 23 + Math.random() * 3; S.guests[i] = g; return;
+    }
     const want = {}; let coins = 0, xp = 0;
     const add = (r, n) => { want[r.out] = (want[r.out] || 0) + n; coins += r.coins * n; xp += r.xp * n; };
     const r = pick(menu); add(r, S.level >= 2 && Math.random() < 0.3 ? 2 : 1);
@@ -472,7 +493,9 @@
     leaving.push({ who: g.who, x: walkers[g.id] == null ? seatX(i) : walkers[g.id], bowl: Object.keys(g.want)[0], happy: now() });
     burst(p[0], p[1] - 60, ['#ff6b8f', '#f7bfd4', '#f6c445'], 14);
     S.guests[i] = { wait: now() + (helped('guests') ? 2000 : 3500) }; S.today = Object.assign({}, S.today, { fed: 1 });
-    sound('coin'); earn(payFor(g), g.xp, [p[0], p[1] - 90]); if (!hush) closeSheet(); after();
+    if (g.poor) { mercy('bowl'); S.today.given = 1; sound('level'); popText(p[0], p[1] - 90, '', 'heart'); toast(pick(visitor(g.who).thanks)); }
+    else { sound('coin'); earn(payFor(g), g.xp, [p[0], p[1] - 90]); }
+    if (!hush) closeSheet(); after();
   }
   function sendAway(i) {
     const g = S.guests[i];
@@ -484,7 +507,7 @@
     const g = S.guests[i]; if (sheet && sheet.name === 'guest' && sheet.arg === i) closeSheet();
     leaving.push({ who: g.who, x: walkers[g.id] == null ? seatX(i) : walkers[g.id], happy: 0 });
     S.guests[i] = { wait: now() + 14000 };
-    if (hungry) { stat('lost'); S.today = Object.assign({}, S.today, { lost: 1 }); toast((FACES.find((f) => f.id === g.who) || {}).name + ' gave up waiting'); }
+    if (hungry) { stat('lost'); S.today = Object.assign({}, S.today, { lost: 1 }); toast(visitor(g.who).name + (g.poor ? ' went on, still hungry' : ' gave up waiting')); }
   }
   function runGuests(secs) {
     let changed = false;
@@ -515,7 +538,8 @@
   const rooms = () => TEAM.shopRooms + TEAM.houseRooms * count('house');
   const hirePrice = () => (S.traveler && S.traveler.back ? 0 : TEAM.hire + TEAM.more * S.team.length);
   const hasStation = (job) => job === 'garden' || job === 'counter' || S.objs.some((o) => o.type === job);
-  const openJobs = (keep) => Object.keys(JOBS).filter((j) => hasStation(j) && (j === keep || !S.team.some((w) => w.job === j)));
+  const placeFor = (job) => hasStation(job) && S.team.filter((w) => w.job === job).length < (job === 'garden' && count('plot') >= TWO_GARDENERS ? 2 : 1);
+  const openJobs = (keep) => Object.keys(JOBS).filter((j) => j === keep || placeFor(j));
   const stars = (n) => '<span class="stars" role="img" aria-label="' + n + ' of 3 stars">' + '★'.repeat(n) + '<i>' + '★'.repeat(3 - n) + '</i></span>';
   function runTraveler() {
     if (S.level < TEAM.level) return;
@@ -525,12 +549,12 @@
       if (now() < S.nextTraveler || phase() !== 'day') return;
       const home = S.away.find((w) => w.nights >= (w.thrownOut ? CARE.thrownOut : CARE.away));
       if (home) {
-        S.traveler = { who: home.who, back: true, until: 0, learned: S.team.some((w) => w.job === home.job) || !hasStation(home.job) ? null : { job: home.job, stars: home.stars } };
+        S.traveler = { who: home.who, back: true, until: 0, learned: !placeFor(home.job) ? null : { job: home.job, stars: home.stars } };
         travelerX = still ? STOP[0] : 26; toast(folk(home.who).name + ' is back on the road by the river'); save(); return;
       }
-      const free = FOLK.filter((f) => !S.team.some((w) => w.who === f.id) && !S.away.some((w) => w.who === f.id) && f.id !== S.lastTraveler);
+      const free = FOLK.filter((f) => !S.team.some((w) => w.who === f.id) && !S.away.some((w) => w.who === f.id)), others = free.filter((f) => f.id !== S.lastTraveler);
       if (!free.length || !openJobs().length) return;
-      S.traveler = { who: pick(free).id, until: now() + TEAM.stays * 1000, learned: null };
+      S.traveler = { who: pick(others.length ? others : free).id, until: now() + TEAM.stays * 1000, learned: null };
       travelerX = still ? STOP[0] : 26; save(); return;
     }
     const busy = (sheet && sheet.name === 'traveler') || !$('modal').hidden;
@@ -565,10 +589,10 @@
   }
   function hire() {
     const t = S.traveler, cost = hirePrice();
-    if (!t || !t.learned || S.coins < cost || S.team.length >= rooms() || S.team.some((w) => w.job === t.learned.job)) { sound('no'); return; }
+    if (!t || !t.learned || S.coins < cost || S.team.length >= rooms() || !placeFor(t.learned.job)) { sound('no'); return; }
     if (t.back) { comeHome(t); return; }
     S.coins -= cost; S.team.push({ who: t.who, job: t.learned.job, stars: t.learned.stars, nights: 0 });
-    S.traveler = null; S.nextTraveler = now() + TEAM.gap * 1000; stat('hire'); earn(0, 12);
+    S.traveler = null; S.nextTraveler = now() + TEAM.gap * 1000; stat('hire'); mercy('hire'); earn(0, 12);
     const f = folk(t.who), p = P(STOP[0], STOP[1]); burst(p[0], p[1] - 40, ['#ff6b8f', '#f6c445', '#fffdf8'], 24);
     openModal('<div class="art">' + img(f.id) + img('eun') + '</div><h2 id="modal-title">Welcome, ' + f.name + '!</h2><p>“' + f.thanks + '”</p><p>' + f.name + ' has a room here now. Life on the road leaves its marks, so there’ll be hard days as well as good ones.</p><button type="button" class="btn btn-go" data-do="modal-close">Welcome home!</button>');
     sound('build'); after();
@@ -625,13 +649,24 @@
   // On a helper: low (1 = having a hard time, 2 = heard but not encouraged yet), lowAt (when today it will start),
   // gone ({ home, spot } while missing), stole (coins they took and haven't owned up to), talked (hard talks finished),
   // heardAt (the talk they've opened up about), chats (lighter things shared), kind (nice things they've said to you),
+  // story (how much of their everyday story they've told), quiet (days spent together after it), gave (gift -> the night it was given),
   // bond (trust), nights (since they came), pitch ('job' or 'shop' when they have an idea to tell you), and the times
   // talkAt, and the days' marks chatted and gifted. People who were let go are in S.away, with nights since they left.
   const mate = (who) => S.team.find((w) => w.who === who);
   const pace = (w) => CARE.slow[w.low || 0] * (1 + CARE.shaky * Math.max(0, 1 - (w.bond || 0) / 10));
   const befriend = (w, how) => { w.bond = Math.max(0, Math.min(CARE.most, (w.bond || 0) + CARE.points[how])); };
+  const mercy = (how, n) => { S.mercy = Math.max(0, Math.min(MERCY.most, (S.mercy || 0) + (n == null ? MERCY[how] : n))); };
+  // Someone who isn't used to giving yet is only asked to forgive a little
+  function theftSize() {
+    const share = THEFT.least + (THEFT.most - THEFT.least) * Math.pow(Math.min(1, (S.mercy || 0) / THEFT.full), 1.5);
+    return Math.max(1, Math.round(S.coins * (S.stats.theft ? share : Math.min(THEFT.first, share))));
+  }
   const talkOf = (w) => HEARTS[w.who].talks[w.talked || 0] || HEARTS[w.who].again;
   const canTalk = (w) => (w.low || w.gone) && now() >= (w.talkAt || 0);
+  const storyOf = (w) => STORIES[w.who].talks[w.story || 0];
+  // A gift only builds trust if they haven't had the same one in the last `again` days; talking is what lasts
+  const given = (w) => w.gave || (w.favorite ? { [HEARTS[w.who].loves]: 0 } : {});
+  const newGift = (w, g) => given(w)[g] == null || (w.nights || 0) - given(w)[g] >= CARE.again;
   const moreChats = (w) => (w.chats || 0) < HEARTS[w.who].chats.length;
   const knows = (w) => (w.chats || 0) > 1 || w.favorite; // the second chat gives away their favorite gift
   const calm = () => $('modal').hidden && !ghost && !(sheet && sheet.name === 'seeds');
@@ -650,8 +685,8 @@
       left--;
       if (h && h.missing && Math.random() < 0.55) {
         w.gone = { home: pick(h.places) === 'home', spot: Math.floor(Math.random() * BUSHES.length) }; w.talkAt = 0; news.push(h.gone);
-      } else if (h && h.steals && S.coins >= CARE.takes[0] && !(w.bond >= 20) && Math.random() < (w.penitent ? 0.08 : 0.45)) {
-        w.stole = Math.round(S.coins * CARE.takes[1]); S.coins -= w.stole; w.low = 1; w.talkAt = 0; news.push(h.took);
+      } else if (h && h.steals && !S.team.some((k) => k.stole) && S.coins >= THEFT.from && !(w.bond >= 20) && Math.random() < (w.penitent ? 0.08 : 0.45)) {
+        w.stole = theftSize(); stat('theft'); S.coins -= w.stole; w.low = 1; w.talkAt = 0; news.push(h.took + ' ' + w.stole + (w.stole === 1 ? ' coin is' : ' coins are') + ' gone.');
       } else w.lowAt = 0.1 + Math.random() * 0.45;
     });
     const ready = S.team.find((w) => !w.pitch && !w.gone && !w.low && (w.talked || 0) >= HEARTS[w.who].talks.length &&
@@ -667,9 +702,20 @@
     if (w.pitch) return 'Has something to show you';
     return (w.bond || 0) < 6 ? 'Still getting used to things' : (w.bond < 16 ? 'Doing all right' : 'At home here');
   }
+  // Where along the hearts someone's ideas come. If another helper already had the idea for this job, only the shop one is left.
+  const ideaMarks = (w) => [{ trust: CARE.ideas[0], had: !!w.ideas, skip: w.skipped || (!w.ideas && w.pitch !== 'job' && hasIdea('job:' + w.job)) }, { trust: CARE.ideas[1], had: hasIdea(w.who) }].filter((m) => !m.skip);
+  function ideaHint(w) {
+    const next = ideaMarks(w).find((m) => !m.had), name = folk(w.who).name;
+    if (!next || w.pitch || w.low || w.gone) return '';
+    return '<p class="hint">' + ((w.bond || 0) < next.trust ? 'The next light on the hearts is where ' + name + ' may have a new idea for the shop.'
+      : (w.talked || 0) < HEARTS[w.who].talks.length ? name + ' trusts you enough to share an idea, but has more to get off their chest first. Be there on the next hard day.'
+        : name + ' has an idea brewing. Give it until morning.') + '</p>';
+  }
   const hearts = (w) => {
     const each = CARE.most / 5, n = Math.floor((w.bond || 0) / each), part = ((w.bond || 0) % each) / each * 100;
-    return '<span class="hearts" role="img" aria-label="Friendship ' + n + ' of 5 hearts">' + [0, 1, 2, 3, 4].map((i) => '<i style="--full:' + (i < n ? 100 : i === n ? part : 0) + '%">♥</i>').join('') + '</span>';
+    const marks = ideaMarks(w), had = marks.filter((m) => m.had).length;
+    return '<span class="hearts" role="img" aria-label="Friendship ' + n + ' of 5 hearts. ' + (had ? 'Ideas shared: ' + had + '. ' : '') + (had < marks.length ? 'Ideas still to come: ' + (marks.length - had) : '') + '">' +
+      marks.map((m) => '<span class="mark' + (m.had ? ' had' : '') + '" style="left:' + m.trust / CARE.most * 100 + '%">' + img('idea') + '</span>').join('') + [0, 1, 2, 3, 4].map((i) => '<i style="--full:' + (i < n ? 100 : i === n ? part : 0) + '%">♥</i>').join('') + '</span>';
   };
   const face = (w) => img(w.low || w.gone ? w.who + '_low' : w.who);
   function talkModal(w, title, body, buttons) {
@@ -680,7 +726,7 @@
   const gained = (text) => '<p class="gained">' + img('heart') + text + '</p>';
   const DONE = '<button type="button" class="btn btn-go" data-do="modal-close">';
   // The replies, in a mixed order, so the kindest isn't always in the same place
-  const choices = (w, act, replies) => [0, 1, 2].sort(() => Math.random() - 0.5).map((i) => '<button type="button" class="btn" data-do="' + act + '" data-id="' + w.who + ':' + i + '">' + replies[i][0] + '</button>').join('');
+  const choices = (w, act, replies) => replies.map((r, i) => i).sort(() => Math.random() - 0.5).map((i) => '<button type="button" class="btn" data-do="' + act + '" data-id="' + w.who + ':' + i + '">' + replies[i][0] + '</button>').join('');
   // The next nice thing they've been wanting to say, kept on their page
   function kindWord(w) {
     const line = HEARTS[w.who].kind[w.kind || 0]; if (!line) return '';
@@ -697,13 +743,13 @@
     talkModal(w, name, says(t.say), choices(w, 'reply', t.replies));
   }
   function notYet(w, answer) {
-    befriend(w, 'wrong'); w.talkAt = now() + CARE.rest * 1000; sound('pop'); after();
+    befriend(w, 'wrong'); mercy('harsh'); w.talkAt = now() + CARE.rest * 1000; sound('pop'); after();
     talkModal(w, folk(w.who).name, answer + '<p>That didn’t help. Give it a little time, then try again.</p>', DONE + 'All right</button>');
   }
   function reply(w, i) {
     const t = talkOf(w), answer = says(t.replies[i][1]);
     if (i) { notYet(w, answer); return; }
-    befriend(w, 'right'); w.low = 0; w.talked = Math.min(HEARTS[w.who].talks.length, (w.talked || 0) + 1);
+    befriend(w, 'right'); mercy('kind'); w.low = 0; w.talked = Math.min(HEARTS[w.who].talks.length, (w.talked || 0) + 1);
     const more = kindWord(w);
     sound('level'); after(); warm(w);
     talkModal(w, folk(w.who).name, answer + more, DONE + 'I’m here anytime</button>');
@@ -717,14 +763,14 @@
   function foundReply(w, i) {
     const list = HEARTS[w.who].hard.found, t = list[(w.found || 0) % list.length], answer = says(t.replies[i][1]);
     if (i) { notYet(w, answer); return; }
-    w.gone = null; w.found = (w.found || 0) + 1; w.opened = true; befriend(w, 'right'); sound('level'); after();
+    w.gone = null; w.found = (w.found || 0) + 1; w.opened = true; befriend(w, 'right'); mercy('found'); sound('level'); after();
     talkModal(w, folk(w.who).name, answer, DONE + 'Take your time</button>');
   }
   // Stole from the box: 0 lets them go with the door open, 1 throws them out, 2 looks away
   function judge(w, i) {
     const answer = says(HEARTS[w.who].hard.caught.replies[i][1]), name = folk(w.who).name; sound('pop');
     if (i === 2) { befriend(w, 'wrong'); w.stole = 0; w.low = 2; w.talkAt = now() + CARE.rest * 1000; after(); talkModal(w, name, answer, DONE + 'Hmm</button>'); return; }
-    S.team = S.team.filter((k) => k !== w); delete at[w.who];
+    mercy(i ? 'thrownOut' : 'openDoor'); S.team = S.team.filter((k) => k !== w); delete at[w.who];
     S.away.push(Object.assign(w, { nights: 0, thrownOut: i === 1, took: w.stole, stole: 0, low: 0, lowAt: 0, pitch: null, opened: true }));
     leaving.push({ who: w.who, x: STOP[0], y: STOP[1], extra: 'bundle', happy: 0 });
     closeSheet(); after();
@@ -733,27 +779,36 @@
   function comeHome(t) {
     const w = S.away.find((k) => k.who === t.who), name = folk(w.who).name, back = w.took || 0;
     S.away = S.away.filter((k) => k !== w); S.coins += back;
-    Object.assign(w, { job: t.learned.job, stars: t.learned.stars, nights: 0, took: 0, penitent: true, talkAt: 0 }); befriend(w, 'back'); S.team.push(w);
+    Object.assign(w, { job: t.learned.job, stars: t.learned.stars, nights: 0, took: 0, penitent: true, talkAt: 0, gave: {} }); befriend(w, 'back'); mercy('home'); S.team.push(w);
     S.traveler = null; S.nextTraveler = now() + TEAM.gap * 1000;
     const more = kindWord(w); closeSheet(); sound('build'); after();
     openModal('<div class="art">' + img(w.who) + img('eun') + '</div><h2 id="modal-title">Welcome home, ' + name + '!</h2><p>The old room’s just as it was. Eun will look after the coin box from now on, and everyone’s easier with that, ' + name + ' most of all.</p>' + more + DONE + 'Supper’s ready</button>');
   }
+  // Once a day: first the few things they share about themselves, then their story, a bit at a time, then just good company
   function chat(w) {
-    if (w.low || w.gone || !moreChats(w) || w.chatted) { sound('no'); return; }
-    const line = HEARTS[w.who].chats[w.chats || 0];
-    w.chats = (w.chats || 0) + 1; w.chatted = true; befriend(w, 'chat'); sound('pop'); after();
-    talkModal(w, 'You sat down with ' + folk(w.who).name, '<p>' + line + '</p>', DONE + 'Good talk</button>');
+    if (w.low || w.gone || w.chatted) { sound('no'); return; }
+    const name = folk(w.who).name, t = storyOf(w), title = 'You sat down with ' + name; sound('pop');
+    if (moreChats(w)) { const line = HEARTS[w.who].chats[w.chats || 0]; w.chats = (w.chats || 0) + 1; sat(w, 'chat'); talkModal(w, title, '<p>' + line + '</p>', DONE + 'Good talk</button>'); return; }
+    if (t) { talkModal(w, title, says(t[0]), choices(w, 'answer', t.slice(1))); return; }
+    const n = w.quiet || 0; w.quiet = n + 1; sat(w, 'chat');
+    talkModal(w, title, '<p>' + QUIET[(n + FOLK.findIndex((f) => f.id === w.who)) % QUIET.length].replace(/{name}/g, name) + '</p>', DONE + 'Good company</button>');
+  }
+  function sat(w, how) { w.chatted = true; befriend(w, how); mercy('chat'); after(); warm(w); }
+  function answerChat(w, i) {
+    const t = storyOf(w); if (!t || w.chatted) return;
+    w.story = (w.story || 0) + 1; sat(w, i ? 'chat' : 'deeper'); sound('level');
+    talkModal(w, folk(w.who).name, says(t[i + 1][1]), DONE + (storyOf(w) ? 'Tell me more tomorrow' : 'I’m so glad you told me') + '</button>');
   }
   function gift(w, g) {
-    const bought = GIFTS[g], name = folk(w.who).name, best = HEARTS[w.who].loves === g, knew = knows(w);
+    const bought = GIFTS[g], name = folk(w.who).name, best = HEARTS[w.who].loves === g, knew = knows(w), counts = newGift(w, g);
     if (w.gifted || w.gone || w.stole || (bought ? S.coins < bought.cost : !have(g))) { sound('no'); return; }
     if (bought) S.coins -= bought.cost; else S.goods[g]--;
-    w.gifted = true; befriend(w, best ? 'favorite' : 'gift');
+    w.gifted = true; if (counts) { befriend(w, best ? 'favorite' : 'gift'); mercy(best ? 'favorite' : 'gift'); w.gave = Object.assign({}, given(w), { [g]: w.nights || 0 }); }
     if (best) w.favorite = true;
     const was = w.low; if (was) w.low = 2;
     sound('level'); after(); warm(w);
-    openModal('<div class="art">' + img(w.who) + img(g) + '</div><h2 id="modal-title" class="lesson-title">' + (best ? name + ' loves it!' : name + ' says thank you') + '</h2>' +
-      '<p>' + (best ? knew ? 'You remembered. That means more than the gift.' : 'How did you know? It’s ' + name + '’s favorite.' : 'It’s nice to be thought of.') + (was ? ' It doesn’t fix things, but it’s easier to talk now.' : '') + '</p>' + DONE + 'You’re welcome</button>');
+    openModal('<div class="art">' + img(w.who) + img(g) + '</div><h2 id="modal-title" class="lesson-title">' + (best && counts ? name + ' loves it!' : name + ' says thank you') + '</h2>' +
+      '<p>' + (!counts ? 'It’s kind of you, though ' + name + ' still has the last one. Your company would mean more.' : best ? knew ? 'You remembered. That means more than the gift.' : 'How did you know? It’s ' + name + '’s favorite.' : 'It’s nice to be thought of.') + (was ? ' It doesn’t fix things, but it’s easier to talk now.' : '') + '</p>' + DONE + 'You’re welcome</button>');
   }
   function warm(w) { const m = at[w.who], p = m && m.px != null ? P(m.px, m.py) : null; if (p) { burst(p[0], p[1] - 50, ['#ff6b8f', '#ffd1dc', '#fffdf8'], 16); popText(p[0], p[1] - 70, '', 'heart'); } }
   // Ideas from people who trust you: a better way to do their job first, and one day something new for the shop
@@ -764,6 +819,7 @@
     if (!w.pitch) return;
     const id = w.pitch === 'job' ? 'job:' + w.job : w.who, name = ideaName(id);
     if (!hasIdea(id)) S.ideas.push(id);
+    if (w.pitch === 'shop' && !w.ideas) w.skipped = true; // never had one for the job
     w.ideas = w.pitch === 'job' ? 1 : 2; w.pitch = null; sound('build'); after(); warm(w);
     openModal('<div class="art">' + img(w.who) + img('heart') + '</div><h2 id="modal-title" class="lesson-title">' + name + '</h2><p>You’d never have thought of it. ' + folk(w.who).name + ' did, by being here every day.</p>' + DONE + 'Thank you, ' + folk(w.who).name + '</button>');
   }
@@ -779,6 +835,7 @@
     const list = S.team.map((w) => ((w.heardAt != null || w.opened) ? HEARTS[w.who].pray : 'For ' + folk(w.who).name));
     S.away.forEach((w) => list.unshift('For ' + folk(w.who).name + ', out on the road tonight'));
     const today = S.today || {};
+    if (today.asked) list.unshift('For the hungry ones who came to our window with nothing');
     if (today.lost) list.unshift('For the people who left hungry today');
     if (today.fed) list.unshift('In thanks for everyone we fed today');
     return list.concat('For everyone with nowhere to sleep tonight', 'For patience, and for each other');
@@ -789,38 +846,52 @@
     openModal('<h2 id="modal-title">Evening prayer</h2><p>The shop is shut and the bowls are washed.' + (S.team.length ? ' Everybody squeezes in around the table.' : '') + ' Who and what shall we pray for?</p>' +
       news.map((n) => '<p class="news">' + n + '</p>').join('') +
       '<div class="intentions">' + intentions().map((k) => '<button type="button" class="btn" data-do="intend" aria-pressed="false">' + k + '</button>').join('') + '</div>' +
-      '<label class="own">Your own intention<input id="own-prayer" type="text" maxlength="160" autocomplete="off"></label><p class="hint">What you write here isn’t saved or sent anywhere.</p>' +
+      '<label class="own">Your own intention<input id="own-prayer" type="text" maxlength="160" autocomplete="off"></label><p class="hint">What you write here isn’t saved or sent anywhere.</p>' + jar() +
       '<div class="says"><button type="button" class="btn btn-go" data-do="pray">Let us pray</button><button type="button" class="btn" data-do="modal-close">Not tonight</button></div>');
     $('modal-card').scrollTop = 0; sound('pop');
   }
+  // The jar for anyone in need. What counts is how much of what you have you give, so small gifts from small towns count.
+  function jar() {
+    const sums = [...new Set(JAR.map((k) => Math.ceil(S.coins * k)))].filter(Boolean);
+    return !sums.length || (S.today || {}).jar ? '' : '<p class="jar-text">There’s a jar by the door for anyone in need. Put something in tonight?</p><div class="jar">' + sums.map((n) => '<button type="button" class="btn" data-do="jar" data-id="' + n + '" aria-pressed="false">' + coin(n) + '</button>').join('') + '</div>';
+  }
+  function giveJar() {
+    const b = $('modal-card').querySelector('[data-do=jar][aria-pressed=true]'), n = b ? Math.min(S.coins, +b.dataset.id) : 0; if (!n) return;
+    mercy('jar', Math.min(MERCY.jarMost, MERCY.jar * n / S.coins)); S.coins -= n; S.today = Object.assign({}, S.today, { jar: n }); after();
+  }
   function pray() {
-    const list = [...$('modal-card').querySelectorAll('[aria-pressed=true]')].map((e) => e.textContent), own = $('own-prayer').value.trim(); if (own) list.push(own);
+    giveJar();
+    const list = [...$('modal-card').querySelectorAll('[data-do=intend][aria-pressed=true]')].map((e) => e.textContent), own = $('own-prayer').value.trim(); if (own) list.push(own);
     openModal('<h2 id="modal-title">Let us pray</h2><div id="prayers"></div><p class="answer">Lord, hear our prayer.</p><p>Stay with us through the night, and bring us all to the morning.</p><div class="says">' + DONE + 'Amen</button></div>');
     (list.length ? list : ['For all that we can’t put into words']).forEach((k) => { const e = document.createElement('p'); e.textContent = k; $('prayers').append(e); });
   }
   function morning() {
     S.team.forEach((w) => {
-      if (w.gone) { befriend(w, 'lost'); w.gone = null; w.low = 1; } // nobody came looking
+      if (w.gone) { befriend(w, 'lost'); mercy('unsought'); w.gone = null; w.low = 1; } // nobody came looking
       else if (w.low === 1) befriend(w, 'ignored');
       w.nights = (w.nights || 0) + 1; w.lowAt = 0; w.chatted = w.gifted = false;
     });
     S.away.forEach((w) => { w.nights++; });
+    const gave = (S.today || {}).jar; S.mercy = (S.mercy || 0) * MERCY.fade;
     S.day = 0; S.today = {}; S.guests.forEach((g) => { if (g && g.wait) g.wait = Math.min(g.wait, now() + 3000); });
-    const news = planDay(); Object.keys(at).forEach((k) => delete at[k]); after();
+    const news = planDay(); if (gave) news.push(pick(window.TOWN_JAR)); Object.keys(at).forEach((k) => delete at[k]); after();
     if (news.length) openModal('<h2 id="modal-title" class="lesson-title">Good morning</h2>' + news.map((n) => '<p class="news">' + n + '</p>').join('') + '<div class="says">' + DONE + 'All right</button></div>');
   }
+  // Two gardeners start from opposite ends, so they don't get in each other's way
+  const gardeners = () => S.team.filter((w) => w.job === 'garden');
+  const rowsOf = (w) => { const all = S.objs.filter((o) => o.type === 'plot'); return gardeners().indexOf(w) % 2 ? all.reverse() : all; };
   const wage = (n) => { S.coins = Math.max(0, S.coins - WAGE * n); };
   function work(w, m, list) {
     const { need, urgent } = list, mostNeeded = (a, b) => (urgent[b] || 0) - (urgent[a] || 0) || need[b] - need[a];
     if (w.job === 'garden') {
-      const plots = S.objs.filter((o) => o.type === 'plot'), full = plots.find(ripe);
+      const plots = rowsOf(w), full = plots.find(ripe);
       if (full) { m.x = full.x; m.y = full.y; wage(1); harvest(full); return true; }
       const bare = plots.find((o) => !o.crop), crop = Object.keys(CROPS).filter((c) => need[c]).sort(mostNeeded)[0];
       if (!bare || !crop || (sheet && sheet.name === 'seeds')) return false; // don't take plots the player is planting
       m.x = bare.x; m.y = bare.y; plant(bare, crop); return true;
     }
     if (w.job === 'counter') {
-      const i = S.guests.findIndex((g) => g && ready(g) && spare(list, g.want));
+      const i = S.guests.findIndex((g) => g && !g.poor && ready(g) && spare(list, g.want));
       if (i < 0 || (sheet && sheet.name === 'guest')) return false;
       wage(1); serve(i); return true;
     }
@@ -834,7 +905,7 @@
   }
   const BESIDE = { icehouse: [2.15, 0.5], shaver: [0.35, 2.15], pot: [2.2, 1.6], mortar: [2.15, 1.5], millstone: [2.15, 1.5], counter: [3.4, 3.4] };
   function helperSpot(w) {
-    if (w.job === 'garden') { const m = at[w.who] || {}, o = S.objs.find((k) => k.type === 'plot') || { x: 12, y: 11 }; return [(m.x == null ? o.x : m.x) + 0.98, (m.y == null ? o.y : m.y) + 0.3]; }
+    if (w.job === 'garden') { const m = at[w.who] || {}, o = rowsOf(w)[0] || { x: 12, y: 11 }; return [(m.x == null ? o.x : m.x) + 0.98, (m.y == null ? o.y : m.y) + 0.3]; }
     const o = S.objs.find((k) => k.type === (w.job === 'counter' ? 'shop' : w.job)), b = o.water ? [2.15, -0.5] : BESIDE[w.job];
     return b ? [o.x + b[0], o.y + b[1]] : null; // the bingsoo maker stands in the shop window
   }
@@ -957,6 +1028,7 @@
     }
     const p = centre(o); squash[o.id] = now(); burst(p[0], p[1] - 10, ['#f1d9a6', '#fffdf8', '#b5e08c'], 16); sound('build');
     ghost = null; after(); placingBar();
+    if (type === 'plot' && !moving && count('plot') === TWO_GARDENERS && gardeners().length) toast('The garden has room for a second helper now');
     // Plots usually come in rows, so offer the next one straight away.
     const i = item(type);
     if (type === 'plot' && !moving && count('plot') < i.max && S.coins >= priceOf(i)) {
@@ -979,7 +1051,7 @@
 
   // ---------- Panels ----------
   let sheet = null, sheetSig = '';
-  const img = (id, alt) => '<img src="' + Scene.uri(id) + '" alt="' + (alt || '') + '">';
+  const img = (id, alt) => '<img src="' + Scene.uri(id) + '" alt="' + (alt || '') + '" data-art="' + id + '">';
   const coin = (n) => '<span class="cost">' + img('coin', 'coins') + n + '</span>';
   const thumb = (type) => '<canvas data-thumb="' + type + '" width="132" height="132"></canvas>';
   const time = (s) => (s < 60 ? s + ' sec' : Math.round(s / 60) + ' min');
@@ -1029,11 +1101,11 @@
       return h + (o.type === 'shop' || o.water ? '' : '<div class="row"><button type="button" class="btn" data-do="move">Move</button></div>');
     },
     guest(i) {
-      const g = S.guests[i], f = FACES.find((k) => k.id === g.who), c = charm();
+      const g = S.guests[i], f = visitor(g.who), c = g.poor ? 0 : charm();
       return '<div class="head">' + img(g.who) + '<div><h2 id="sheet-title">' + f.name + '</h2><p>“' + g.line + '”</p></div></div>' +
-        Object.keys(g.want).map((b) => '<div class="recipe">' + img(b) + '<div><b>' + GOODS[b] + '</b><span class="needs"><span class="' + (have(b) < g.want[b] ? 'short' : '') + '">You have ' + have(b) + ' of ' + g.want[b] + '</span></span></div>' +
+        (g.poor ? '<p class="hint">Your helpers will leave this one for you to decide.</p>' : '') + Object.keys(g.want).map((b) => '<div class="recipe">' + img(b) + '<div><b>' + GOODS[b] + '</b><span class="needs"><span class="' + (have(b) < g.want[b] ? 'short' : '') + '">You have ' + have(b) + ' of ' + g.want[b] + '</span></span></div>' +
           (have(b) < g.want[b] ? '<button type="button" class="btn" data-do="go-shop">Make it</button>' : '<span></span>') + '</div>').join('') +
-        '<div class="row"><button type="button" class="btn btn-go" data-do="serve"' + (ready(g) ? '' : ' disabled') + '>Serve for ' + coin(payFor(g)) + '</button><button type="button" class="btn" data-do="away">Not today</button></div>' +
+        '<div class="row"><button type="button" class="btn btn-go" data-do="serve"' + (ready(g) ? '' : ' disabled') + '>' + (g.poor ? 'Give it freely' : 'Serve for ' + coin(payFor(g))) + '</button><button type="button" class="btn" data-do="away">Not today</button></div>' +
         (c ? '<p style="margin-top:12px">Your pretty town adds ' + c + '% to every order.</p>' : '');
     },
     cart() {
@@ -1086,24 +1158,24 @@
     team() {
       const first = (w) => (w.gone || w.low ? 2 : w.pitch ? 1 : 0);
       return '<h2 id="sheet-title">Your helpers</h2><p>Each one earns ' + WAGE + ' coin for every job. Rooms: ' + S.team.length + ' of ' + rooms() + ' taken.</p>' + S.team.slice().sort((a, b) => first(b) - first(a)).map((w) =>
-        '<div class="recipe">' + face(w) + '<div><b>' + folk(w.who).name + '</b>' + JOBS[w.job].name + '<span class="needs">' + stars(w.stars) + hearts(w) + '</span>' + (first(w) ? '<small class="mood">' + mood(w) + '</small>' : '') + '</div><button type="button" class="btn ' + (first(w) ? 'btn-go' : 'btn-pink') + '" data-do="visit" data-id="' + w.who + '" aria-label="Visit ' + folk(w.who).name + '">Visit</button></div>').join('') +
+        '<div class="recipe">' + face(w) + '<div><b>' + folk(w.who).name + '</b>' + JOBS[w.job].name + '<span class="needs">' + stars(w.stars) + hearts(w) + '</span>' + (first(w) ? '<small class="mood">' + mood(w) + '</small>' : w.chatted ? '' : '<small class="mood">Free for a chat</small>') + '</div><button type="button" class="btn ' + (first(w) ? 'btn-go' : 'btn-pink') + '" data-do="visit" data-id="' + w.who + '" aria-label="Visit ' + folk(w.who).name + '">Visit</button></div>').join('') +
         S.away.map((w) => '<div class="recipe">' + img(w.who + '_low') + '<div><b>' + folk(w.who).name + '</b>Had to go, and the door is open</div><span></span></div>').join('') +
         (S.ideas.length ? '<h3>Ideas they brought to the shop</h3><ul class="facts">' + S.ideas.map((id) => '<li>' + ideaName(id) + '</li>').join('') + '</ul>' : '') +
         (S.team.length >= rooms() ? '<p style="margin-top:12px">Build a neighbour’s house to make room for two more.</p>' : '');
     },
     person(who) {
       const w = mate(who), f = folk(who), h = HEARTS[who], later = (w.talkAt || 0) > now();
-      const top = '<div class="head">' + face(w) + '<div><h2 id="sheet-title">' + f.name + '</h2>' + hearts(w) + '<p>' + mood(w) + '</p></div></div>';
+      const top = '<div class="head">' + face(w) + '<div><h2 id="sheet-title">' + f.name + '</h2>' + hearts(w) + '<p>' + mood(w) + '</p></div></div>' + ideaHint(w);
       if (w.gone) return top + '<p>' + h.hard.hint + '</p>' + (w.gone.home ? '<div class="row"><button type="button" class="btn btn-go" data-do="door" data-id="' + who + '">Go to the door</button></div>' : '<p>Close this and look around town for ' + f.name + '.</p>');
       const known = h.talks.slice(0, Math.max(w.talked || 0, w.heardAt == null ? 0 : Math.min(h.talks.length, w.heardAt + 1))).map((t) => t.fact);
-      const facts = h.chats.slice(0, w.chats || 0).concat(known), kind = h.kind.slice(0, w.kind || 0);
-      const act = w.low ? ['talk', later ? 'Needs a little time' : w.stole ? 'Is there something you want to tell me?' : 'How are you, really?', later] : w.pitch ? ['pitch', 'What is it?', false] : moreChats(w) ? ['chat', w.chatted ? 'You talked today' : 'Sit and chat', w.chatted] : null;
-      const tile = (g, name, small, off) => '<button type="button" class="tile' + (knows(w) && h.loves === g ? ' on' : '') + '" data-do="gift" data-id="' + who + ':' + g + '"' + (off || w.gifted || w.stole ? ' disabled' : '') + '>' + img(g) + name + '<small>' + (knows(w) && h.loves === g ? '♥ ' : '') + small + '</small></button>';
-      return top + '<div class="row">' + (act ? '<button type="button" class="btn btn-go" data-do="' + act[0] + '" data-id="' + who + '"' + (act[2] ? ' disabled' : '') + '>' + act[1] + '</button>' : '') +
+      const facts = h.chats.slice(0, w.chats || 0).concat(known, storyOf(w) ? [] : STORIES[who].after), kind = h.kind.slice(0, w.kind || 0);
+      const act = w.low ? ['talk', later ? 'Needs a little time' : w.stole ? 'Is there something you want to tell me?' : 'How are you, really?', later] : w.pitch ? ['pitch', 'What is it?', false] : ['chat', w.chatted ? 'You talked today' : 'Sit and chat', w.chatted];
+      const tile = (g, name, small, off) => '<button type="button" class="tile' + (knows(w) && h.loves === g ? ' on' : '') + '" data-do="gift" data-id="' + who + ':' + g + '"' + (off || w.gifted || w.stole ? ' disabled' : '') + '>' + img(g) + name + '<small>' + (knows(w) && h.loves === g ? '♥ ' : '') + (newGift(w, g) ? small : 'Given lately') + '</small></button>';
+      return top + '<div class="row">' + '<button type="button" class="btn btn-go" data-do="' + act[0] + '" data-id="' + who + '"' + (act[2] ? ' disabled' : '') + '>' + act[1] + '</button>' +
         '<button type="button" class="btn btn-pink" data-do="train" data-id="' + who + '">Teach</button></div>' +
         (kind.length ? '<h3>Kind things ' + f.name + ' has said to you</h3><ul class="facts kind">' + kind.map((t) => '<li>' + quote(t) + '</li>').join('') + '</ul>' : '') +
         '<h3>What you know about ' + f.name + '</h3>' + (facts.length ? '<ul class="facts">' + facts.map((t) => '<li>' + t + '</li>').join('') + '</ul>' : '<p>Not much yet. Trust takes time.</p>') +
-        '<h3>Give a gift</h3>' + (w.gifted ? '<p>You gave ' + f.name + ' something today.</p>' : '') + '<div class="tiles">' +
+        '<h3>Give a gift</h3>' + (w.gifted ? '<p>You gave ' + f.name + ' something today.</p>' : '<p>A gift is a nice surprise now and then. Talking is what brings you closer.</p>') + '<div class="tiles">' +
         TREATS.filter((g) => have(g) || (knows(w) && h.loves === g)).map((g) => tile(g, GOODS[g], have(g) + ' in basket', !have(g))).join('') +
         Object.keys(GIFTS).map((g) => tile(g, GIFTS[g].name, coin(GIFTS[g].cost), S.coins < GIFTS[g].cost)).join('') + '</div>';
     },
@@ -1122,13 +1194,28 @@
     menu() {
       return '<h2 id="sheet-title">Rosy Bingsoo Town</h2><p>' + (!Cloud.on ? 'Your town saves by itself in this browser' : Cloud.failed ? 'Your town isn’t saving right now' : 'Your town saves by itself to your Claude account') + ', and keeps growing while you’re away.</p><div class="row">' +
         '<button type="button" class="btn btn-pink" data-do="sound">Sound: ' + (S.sound ? 'on' : 'off') + '</button><a class="btn" style="color:inherit;text-decoration:none" href="https://totallynormalchristians.com">Totally Normal Christians</a>' +
-        '<button type="button" class="btn" data-do="reset-ask">Start over</button></div>';
+        '<button type="button" class="btn" data-do="reset-ask">Start over</button></div><h3>How your town looks</h3><div class="tiles looks">' + lookTile('ink', 'Drawn') + lookTile('felt', 'Felt') + '</div>';
     },
     reset() {
       return '<h2 id="sheet-title">Start over?</h2><p>This clears your whole town and can’t be undone.</p><div class="row"><button type="button" class="btn" data-do="close">Keep my town</button><button type="button" class="btn btn-pink" data-do="reset">Yes, start over</button></div>';
     }
   };
+  // The two looks. Felt is bought once, and after that both are free to wear.
+  const FELT_COST = 500;
+  function lookTile(look, name) {
+    const mine = look === 'ink' || S.felt, on = mine && (S.look || 'ink') === look;
+    return '<button type="button" class="tile' + (on ? ' on' : '') + '" data-do="look" data-id="' + look + '"' + (mine ? ' aria-pressed="' + on + '"' : S.coins < FELT_COST ? ' disabled' : '') + '>' +
+      '<img src="' + Scene.uri('bowl_redbean', look) + '" alt="" data-art="bowl_redbean" data-look="' + look + '">' + name + (mine ? '<small>' + (on ? 'On' : 'Tap to use') + '</small>' : coin(FELT_COST)) + '</button>';
+  }
+  function wear(look) {
+    if (look === 'felt' && !S.felt) {
+      if (S.coins < FELT_COST) return;
+      S.coins -= FELT_COST; S.felt = true; sound('level'); toast('Felt is yours! Switch back and forth any time.');
+    } else sound('pop');
+    S.look = look; after(); dress();
+  }
   function openSheet(name, arg, world, room) {
+    if (name === 'menu') Scene.make('felt', 'bowl_redbean').then(hang);
     sheet = { name, arg }; sheetSig = '';
     $('sheet').hidden = true; void $('sheet').offsetWidth; $('sheet').hidden = false; $('dock').hidden = true;
     renderSheet(); $('sheet').scrollTop = 0;
@@ -1180,7 +1267,7 @@
   // Draw a different town from scratch: after starting over, or when a saved one arrives
   function showTown() {
     Lesson.stop(); $('modal').hidden = true; if (ghost) { ghost = null; placingBar(); }
-    evening = false; cheer = null; travelerX = null; Object.keys(at).forEach((k) => delete at[k]); pops = []; bits = []; leaving = []; closeSheet(); home(); hud();
+    evening = false; cheer = null; travelerX = null; Object.keys(at).forEach((k) => delete at[k]); pops = []; bits = []; leaving = []; closeSheet(); home(); hud(); dress();
   }
 
   document.addEventListener('click', (e) => {
@@ -1194,9 +1281,10 @@
       serve() { serve(a); }, away() { sendAway(a); },
       'go-shop'() { const o = S.objs.find((k) => k.type === 'shop'); openSheet('kitchen', o, centre(o)); },
       teach() { teach(id, sheet.name === 'train' ? a : null); }, again() { teach(id, null); }, train() { openSheet('train', mate(id)); },
-      visit() { visit(mate(id)); }, talk() { talk(mate(id)); }, chat() { chat(mate(id)); },
+      visit() { visit(mate(id)); }, talk() { talk(mate(id)); }, chat() { chat(mate(id)); }, answer() { const [who, i] = id.split(':'); answerChat(mate(who), +i); },
       door() { const h = hideout(mate(id)); closeSheet(); lookAt(h[0], h[1] - h[2]); }, found() { const [who, i] = id.split(':'); foundReply(mate(who), +i); }, judge() { const [who, i] = id.split(':'); judge(mate(who), +i); },
       pitch() { pitch(mate(id)); }, 'try-idea'() { tryIdea(mate(id)); }, intend() { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); b.classList.toggle('on', on); sound('pop'); }, pray,
+      jar() { const on = b.getAttribute('aria-pressed') !== 'true'; $('modal-card').querySelectorAll('[data-do=jar]').forEach((k) => { const yes = on && k === b; k.setAttribute('aria-pressed', yes); k.classList.toggle('on', yes); }); sound('pop'); },
       reply() { const [who, i] = id.split(':'); reply(mate(who), +i); }, gift() { const [who, g] = id.split(':'); gift(mate(who), g); },
       mill() { openSheet('mill', null, P(WATERMILL.x + 1, WATERMILL.y + 1)); }, raise: raiseMill,
       'crate-first'() { const k = S.cart.crates[+id]; k.first = !k.first; sound('pop'); after(); },
@@ -1205,6 +1293,7 @@
       crate() { fillCrate(+id); },
       buy() { startPlacing(id); }, move() { startPlacing(a.type, a); }, sell() { sell(a); }, land() { buyLand(id); },
       sound() { S.sound = !S.sound; after(); sound('pop'); },
+      look() { wear(id); },
       'reset-ask'() { openSheet('reset'); },
       reset() { const n = (S.resets || 0) + 1; S = fresh(); S.resets = n; showTown(); save(); welcome(); },
       'play-anyway'() { $('modal').hidden = true; if (!S.welcomed) welcome(); }
@@ -1372,8 +1461,8 @@
     if (o.type === 'shaver') { // the crank wheel
       const x = p[0] + 40, y = p[1] - 62, a = job && !still ? t * 7 : 0.6;
       Scene.oval(c, x, y, 12, 20, null, 6.5); Scene.oval(c, x, y, 12, 20, null, 3, '#f6c445');
-      for (let i = 0; i < 2; i++) { const q = a + i * Math.PI / 2; Scene.line(c, [[x - Math.cos(q) * 11, y - Math.sin(q) * 19], [x + Math.cos(q) * 11, y + Math.sin(q) * 19]], 3, INK); }
-      const hx = x + Math.cos(a) * 11, hy = y + Math.sin(a) * 19; Scene.line(c, [[hx, hy], [hx + 11, hy + 4]], 8, INK); Scene.line(c, [[hx, hy], [hx + 11, hy + 4]], 4, '#e84a8a');
+      for (let i = 0; i < 2; i++) { const q = a + i * Math.PI / 2; Scene.line(c, [[x - Math.cos(q) * 11, y - Math.sin(q) * 19], [x + Math.cos(q) * 11, y + Math.sin(q) * 19]], 3, Scene.INK); }
+      const hx = x + Math.cos(a) * 11, hy = y + Math.sin(a) * 19; Scene.line(c, [[hx, hy], [hx + 11, hy + 4]], 8, Scene.INK); Scene.line(c, [[hx, hy], [hx + 11, hy + 4]], 4, '#e84a8a');
       if (job && !still) for (let i = 0; i < 5; i++) { const k = (t * 1.6 + i / 5) % 1; Scene.oval(c, p[0] + Math.sin(i * 9) * 16, p[1] - 34 + k * 22, 2.6, 2.6, '#fff', 1, '#9cc3ea'); }
     }
     if (o.type === 'pot' && !still) for (let i = 0; i < 3; i++) {
@@ -1382,12 +1471,11 @@
     }
     if (o.type === 'mortar') { // the mallet
       const k = job && !still ? Math.abs(Math.sin(t * 5)) : 0.75, x = p[0] - 2, y = p[1] - 42 - k * 26;
-      Scene.line(c, [[x, y], [x - 46, y - 12]], 9, INK); Scene.line(c, [[x, y], [x - 46, y - 12]], 4.5, '#d99a4e');
-      Scene.rrect(c, x - 11, y - 15, 22, 24, 5, '#b57a45', 2.5);
+      Scene.patch(c, 'mallet', 80, 52, 58, 30, x, y, (m) => { Scene.line(m, [[0, 0], [-46, -12]], 9, Scene.INK); Scene.line(m, [[0, 0], [-46, -12]], Scene.felt ? 5.5 : 4.5, '#d99a4e'); Scene.rrect(m, -11, -15, 22, 24, 5, '#b57a45', 2.5); });
     }
   }
   function ring(c, x, y, f) {
-    c.beginPath(); c.arc(x, y, 13, 0, 7); c.fillStyle = '#fffdf8'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+    Scene.patch(c, 'ring', 36, 38, 18, 18, x, y, (k) => Scene.oval(k, 0, 0, 13.5, 13.5, '#fffdf8', 2.4));
     c.beginPath(); c.moveTo(x, y); c.arc(x, y, 10, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2); c.closePath(); c.fillStyle = '#e84a8a'; c.fill();
   }
 
@@ -1431,7 +1519,7 @@
       if (S.land.includes(r.id)) return;
       const p = P(r.x + 3.5, r.y + 3.5), low = S.level < r.level;
       Scene.line(c, [[p[0], p[1]], [p[0], p[1] - 30]], 8); Scene.line(c, [[p[0], p[1]], [p[0], p[1] - 30]], 4, '#8f5a34');
-      Scene.rrect(c, p[0] - 50, p[1] - 66, 100, 38, 9, low ? '#e9e2d6' : '#fffdf8', 3.5);
+      Scene.patch(c, 'sign-' + low, 112, 50, 56, 72, p[0], p[1], (k) => Scene.rrect(k, -50, -66, 100, 38, 9, low ? '#e9e2d6' : '#fffdf8', 3.5));
       if (low) label2(c, 'Level ' + r.level, p[0], p[1] - 46, 17);
       else { pic(c, 'coin', p[0] - 24, p[1] - 47, 26); label2(c, r.cost, p[0] + 14, p[1] - 46, 19); }
     });
@@ -1446,7 +1534,7 @@
       const m = WATERMILL, p = P(m.x + 1, m.y + 1);
       [[0, 0], [2, 0], [0, 2], [2, 2]].forEach(([a, b]) => { const q = P(m.x + a, m.y + b); Scene.line(c, [q, [q[0], q[1] - 20]], 9); Scene.line(c, [q, [q[0], q[1] - 20]], 5, '#b57a45'); });
       Scene.line(c, [[p[0], p[1] + 6], [p[0], p[1] - 26]], 8); Scene.line(c, [[p[0], p[1] + 6], [p[0], p[1] - 26]], 4, '#8f5a34');
-      Scene.rrect(c, p[0] - 40, p[1] - 74, 80, 50, 9, '#fffdf8', 3.5); Scene.wheel(c, p[0], p[1] - 49, 15, still ? 0.2 : t * 0.8);
+      Scene.patch(c, 'sign-mill', 92, 62, 46, 80, p[0], p[1], (k) => Scene.rrect(k, -40, -74, 80, 50, 9, '#fffdf8', 3.5)); Scene.wheel(c, p[0], p[1] - 49, 15, still ? 0.2 : t * 0.8);
     }
     if (ghost) {
       const s = sizeOf(ghost.type), ok = fits(ghost.type, ghost.x, ghost.y, ghost.moving);
@@ -1455,7 +1543,7 @@
     }
     daylight(c, view); drawMissing(c, t); drawBubbles(c, t); drawEffects(c, dt);
   }
-  function label2(c, text, x, y, size) { c.font = '700 ' + size + 'px Fredoka, Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = INK; c.fillText(text, x, y); }
+  function label2(c, text, x, y, size) { c.font = '700 ' + size + 'px Fredoka, Nunito, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = Scene.INK; c.fillText(text, x, y); }
 
   function drawRoad(c, t, dt) {
     let travelerDraw = null; // nearest to us, so drawn last
@@ -1512,8 +1600,7 @@
     const p = P(b[0], b[1]), i = BUSHES.indexOf(b), w = S.team.find((k) => k.gone && !k.gone.home && k.gone.spot === i);
     const shake = w && !still ? Math.sin(t * (w.who === 'chilbok' ? 26 : 3)) * 1.6 : 0;
     if (w) Scene.person(c, w.who, p[0] + 4, p[1] + 4, 0, false);
-    [[-24, -9, 19], [23, -9, 18], [0, -14, 23]].forEach((k) => Scene.oval(c, p[0] + k[0] + shake, p[1] + k[1], k[2], k[2] * 0.82, '#5aa24a', 2.6));
-    [[-28, -16], [-4, -24], [20, -16]].forEach((k) => Scene.line(c, [[p[0] + k[0] + shake, p[1] + k[1]], [p[0] + k[0] + 7 + shake, p[1] + k[1] - 3]], 2.6, '#8fce78'));
+    Scene.bush(c, p[0] + shake, p[1]);
   }
   function drawMissing(c, t) {
     S.team.filter((w) => w.gone).forEach((w) => {
@@ -1536,7 +1623,7 @@
     S.guests.forEach((g, i) => {
       if (!g || !g.want) return;
       const p = guestPos(g), list = Object.keys(g.want), ok = ready(g), w = 12 + list.length * 36, cross = !ok && g.left < 60, y = p[1] - 72 * (g.who === 'jang' ? 1.18 : 1) + (ok ? hop(i) : 0);
-      const top = bubble(c, p[0] + (cross && !still ? Math.sin(t * 22) * 1.2 : 0), y, w, 42, ok ? '#dff6cd' : cross ? '#ffc9b8' : '#fffdf8');
+      const top = bubble(c, p[0] + (cross && !still ? Math.sin(t * 22) * 1.2 : 0), y, w, 42, ok ? '#dff6cd' : cross ? '#ffc9b8' : g.poor ? '#e6e0f5' : '#fffdf8');
       list.forEach((b, k) => { const x = p[0] - (list.length - 1) * 18 + k * 36; pic(c, b, x, top + 21, 36); if (g.want[b] > 1) label(c, '×' + g.want[b], x + 13, top + 34, 14); });
       if (ok) { Scene.oval(c, p[0] + w / 2, top + 2, 10, 10, '#4fae3f', 2.5); Scene.line(c, [[p[0] + w / 2 - 4, top + 2], [p[0] + w / 2 - 1, top + 6], [p[0] + w / 2 + 5, top - 2]], 3, '#fff'); }
     });
@@ -1554,7 +1641,7 @@
       const at = goalPoint(g);
       if (at && at !== 'build') {
         const y = at[1] - 10 - (still ? 0 : Math.abs(Math.sin(t * 4)) * 12), x = at[0];
-        Scene.poly(c, [[x, y], [x - 17, y - 20], [x - 7, y - 20], [x - 7, y - 42], [x + 7, y - 42], [x + 7, y - 20], [x + 17, y - 20]], '#ffde59', 3.5);
+        Scene.patch(c, 'arrow', 46, 56, 23, 48, x, y, (k) => Scene.poly(k, [[0, 0], [-17, -20], [-7, -20], [-7, -42], [7, -42], [7, -20], [17, -20]], '#ffde59', 3.5));
       }
     }
   }
@@ -1573,16 +1660,25 @@
     openModal('<div class="art">' + img('junho') + img('bowl_redbean') + img('eun') + '</div><h2 id="modal-title">Rosy Bingsoo Town</h2>' +
       '<p>Grow the toppings, shave the ice, serve the neighbours, and build a little town around the shop.</p><button type="button" class="btn btn-go" data-do="modal-close">Open the shop</button>');
   }
-  document.querySelectorAll('[data-pic]').forEach((e) => { if (e.tagName === 'IMG') e.src = Scene.uri(e.dataset.pic); else e.style.backgroundImage = 'url("' + Scene.uri(e.dataset.pic).replace(/'/g, '%27') + '")'; });
+  function hang() {
+    document.querySelectorAll('[data-pic]').forEach((e) => { if (e.tagName === 'IMG') e.src = Scene.uri(e.dataset.pic); else e.style.backgroundImage = 'url("' + Scene.uri(e.dataset.pic).replace(/'/g, '%27') + '")'; });
+    document.querySelectorAll('img[data-art]').forEach((e) => { e.src = Scene.uri(e.dataset.art, e.dataset.look); });
+  }
+  // Put the whole game, page and all, in the look this town has chosen
+  function dress() {
+    const look = S.felt && S.look === 'felt' ? 'felt' : 'ink';
+    return Scene.setLook(look).then((on) => { if (on) { document.documentElement.classList.toggle('felt', look === 'felt'); hang(); sheetSig = ''; renderSheet(); } return on; });
+  }
+  hang();
   window.addEventListener('resize', resize);
   resize(); home(); hud();
   if (Cloud.on) {
     openModal('<div class="art" data-finding>' + img('eun') + '</div><h2 id="modal-title">Finding your town…</h2>');
     Cloud.start();
   } else if (!S.welcomed) welcome();
-  Scene.ready.then(() => { Scene.clearSprites(); requestAnimationFrame(frame); });
+  dress().then(() => requestAnimationFrame(frame));
   if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('700 14px Fredoka'), document.fonts.load('700 10px Gaegu')]).then(Scene.clearSprites, () => {});
 
   // For automated tests only
-  window.__town = { finding: (who) => finding(mate(who)), get state() { return S; }, view: V, toScreen, centre, guestPos, P };
+  window.__town = { theftSize, planDay, newGuest, serve, finding: (who) => finding(mate(who)), get state() { return S; }, view: V, toScreen, centre, guestPos, P };
 })();

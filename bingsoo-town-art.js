@@ -60,9 +60,16 @@ window.TOWN_FOLK = (() => {
     { id: 'chilbok', name: 'Chilbok', skin: '#d9a878', dye: '#3a2a22', hair: 'band', cloth: '#f6c445', coat: '#a86b4c', legs: '#6f7f8f', hello: 'Everything I own is in this bundle. It’s mostly socks.', thanks: 'A shelf! For my socks!' },
     { id: 'okbun', name: 'Okbun', skin: '#f0cda6', dye: '#8d8478', hair: 'bun', coat: '#6f9c8c', legs: '#d8b9a0', hello: 'I lost my house, but I didn’t lose my elbow grease.', thanks: 'You won’t be sorry. Now, where’s the broom?' },
     { id: 'gapdol', name: 'Gapdol', skin: '#e3b88a', dye: '#6b3f22', hair: 'topknot', face: 'stubble', coat: '#c2a24c', legs: '#7a6a5a', hello: 'Is that bingsoo? I mean, is that a job opening?', thanks: 'I won’t eat the bingsoo. I won’t eat ALL the bingsoo.' },
-    { id: 'kkeutsun', name: 'Kkeutsun', skin: '#f5d6b4', dye: '#4a3226', hair: 'scarf', cloth: '#5d86c9', coat: '#d98a9c', legs: '#efe4d2', hello: 'Most folks look right past me. Thanks for stopping.', thanks: 'You learned my name. That’s the best part.' }
+    { id: 'kkeutsun', name: 'Kkeutsun', skin: '#f5d6b4', dye: '#4a3226', hair: 'scarf', cloth: '#5d86c9', coat: '#d98a9c', legs: '#efe4d2', hello: 'Most folks look right past me. Thanks for stopping.', thanks: 'You learned my name. That’s the best part.' },
+    { id: 'samwol', name: 'Samwol', skin: '#dcae80', dye: '#2f2622', hair: 'bun', coat: '#6d8f5a', legs: '#b99a72', hello: 'I had a field once. The river has it now. Is that soil I can smell?', thanks: 'Good dirt, this. I’ll look after it. You’ll have to look after me a bit, too.' }
   ];
-  folk.forEach((p) => { window.TOWN_ART[p.id] = make(p); window.TOWN_ART[p.id + '_low'] = make(p, true); });
+  // Hungry people who come to the window with nothing to pay. They aren't looking for work.
+  window.TOWN_HUNGRY = [
+    { id: 'widow', name: 'A tired mother', skin: '#f0cda6', dye: '#3a2a22', hair: 'bun', coat: '#a7a08f', legs: '#8b8474', lines: ['I haven’t any coins. It’s for my little one, if there’s a bowl to spare.', 'I’m not asking for myself. Could my boy have one?'], thanks: ['She carries it off with both hands, slowly, so none of it spills.', '“He’ll talk about this all winter. Thank you.”'] },
+    { id: 'wanderer', name: 'An old wanderer', skin: '#dcb488', dye: '#cfc9bd', hair: 'messy', face: 'beard', coat: '#8f7f6a', legs: '#a59a86', lines: ['I can’t pay. I can say thank you in four accents, though.', 'It’s been a day or two since I ate. No coins, I’m afraid.'], thanks: ['“Thank you. Thank you. Thank you. And thank you!”', 'He takes off his hat to you, then eats every last bean.'] },
+    { id: 'orphan', name: 'A hungry boy', skin: '#e9c49a', dye: '#2b211d', hair: 'band', cloth: '#9a8f7c', coat: '#b09a72', legs: '#7f7462', lines: ['I don’t have any money. I was only looking.', 'Does it cost a lot? ... Oh. Never mind.'], thanks: ['“A whole one? For ME?”', 'He sits right down in the road and eats it before it can melt.'] }
+  ];
+  folk.concat(window.TOWN_HUNGRY).forEach((p) => { window.TOWN_ART[p.id] = make(p); window.TOWN_ART[p.id + '_low'] = make(p, true); });
   return folk;
 })();
 
@@ -70,6 +77,7 @@ window.TOWN_FOLK = (() => {
 Object.assign(window.TOWN_ART, (() => {
   const g = (inner) => '<g stroke="#15110f" stroke-linejoin="round" stroke-linecap="round" stroke-width="4">' + inner + '</g>';
   return {
+    idea: g('<path d="M50,8 C26,8 16,26 20,42 C23,54 34,58 35,70 H65 C66,58 77,54 80,42 C84,26 74,8 50,8Z" fill="#ffd23f" stroke-width="7"/><path d="M36,80 H64 M42,91 H58" fill="none" stroke-width="7"/>'),
     heart: g('<path d="M50,86 C10,58 10,18 34,18 Q46,18 50,32 Q54,18 66,18 C90,18 90,58 50,86Z" fill="#ff6b8f"/><path d="M28,34 Q30,28 36,28" fill="none" stroke="#fffdf8"/>'),
     blanket: g('<path d="M14,40 Q14,28 26,28 L78,28 Q88,28 88,38 L88,74 Q88,82 78,82 L24,82 Q14,82 14,72Z" fill="#7fa6d9"/><path d="M14,46 H88 M14,64 H88" stroke="#fffdf8" stroke-width="6"/><path d="M14,40 Q14,28 26,28 L78,28 Q88,28 88,38 L88,74 Q88,82 78,82 L24,82 Q14,82 14,72Z" fill="none"/><path d="M14,40 Q24,52 34,40 L34,28" fill="#f6c445"/><path d="M24,82 v8 M38,82 v8 M52,82 v8 M66,82 v8 M78,82 v8" fill="none"/>'),
     lantern: g('<path d="M36,20 Q50,4 64,20" fill="none"/><rect x="34" y="20" width="32" height="10" rx="3" fill="#a86b4c"/><path d="M30,30 H70 Q84,54 70,78 H30 Q16,54 30,30Z" fill="#ffd873"/><path d="M44,30 Q36,54 44,78 M56,30 Q64,54 56,78" fill="none" stroke-width="3"/><path d="M50,64 Q40,56 50,42 Q60,56 50,64Z" fill="#ff8a4c" stroke-width="3"/><rect x="34" y="78" width="32" height="10" rx="3" fill="#a86b4c"/>'),

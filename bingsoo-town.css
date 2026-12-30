@@ -130,7 +130,14 @@ button.tile:not(:disabled):active { transform: scale(0.96); }
 /* Caring for the helpers */
 .round.alert { position: relative; background: #cfdcf2; }
 .round.alert::after { content: ''; position: absolute; top: -7px; right: -7px; width: 18px; height: 18px; border: 3px solid var(--ink); border-radius: 50%; background: var(--pink); }
-.hearts { display: inline-flex; font-size: 1.125rem; line-height: 1.2; }
+.hearts { position: relative; display: inline-flex; padding-top: 17px; font-size: 1.125rem; line-height: 1.2; }
+.head .hearts { padding-top: 22px; font-size: 1.5rem; }
+/* Little lights over the hearts, where an idea is likely. They light up once it's been shared. */
+.hearts .mark { position: absolute; top: 0; width: 18px; margin-left: -9px; line-height: 0; }
+.hearts .mark img { width: 18px; height: 18px; filter: grayscale(1) brightness(1.15); opacity: 0.6; }
+.hearts .mark.had img { filter: none; opacity: 1; }
+.head .hearts .mark { width: 22px; margin-left: -11px; }
+.head .hearts .mark img { width: 22px; height: 22px; }
 .hearts i { font-style: normal; color: transparent; background: linear-gradient(90deg, #e2476f var(--full), #d5cbc0 var(--full)); -webkit-background-clip: text; background-clip: text; }
 .mood { display: block; margin-top: 2px; font: 700 0.875rem/1.3 Nunito, sans-serif; color: #3f5f96; }
 .facts { margin: 0; padding-left: 20px; }
@@ -154,8 +161,29 @@ button.tile:not(:disabled):active { transform: scale(0.96); }
 .intentions { display: grid; gap: 8px; margin-bottom: 14px; }
 .intentions .btn { width: 100%; justify-content: flex-start; text-align: left; line-height: 1.25; border-radius: 18px; }
 .intentions .btn.on { background: #ffe9a8; }
+.jar { display: grid; grid-template-columns: repeat(auto-fit, minmax(88px, 1fr)); gap: 8px; margin-bottom: 16px; }
+.jar .btn { justify-content: center; }
+.jar .btn.on { background: #ffe9a8; }
+.modal .jar-text { margin: 0 0 8px; text-align: left; font-weight: 700; }
 .own { display: block; text-align: left; font-weight: 700; }
 .own input { display: block; width: 100%; min-height: 48px; margin-top: 4px; padding: 8px 12px; font: 500 1rem/1.3 Nunito, sans-serif; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 14px; }
 .modal .own + .hint { margin: 4px 0 14px; font-size: 0.875rem; text-align: left; color: var(--muted); }
 #prayers p { margin: 0 0 10px; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
 .modal .answer { font-style: italic; }
+
+.looks { grid-template-columns: repeat(2, minmax(98px, 150px)); }
+
+/* The felt look, on when the page has the class `felt`: soft edges and shadows in place of the dark outlines, fibres over
+   the cloth (--felt is made in bingsoo-town-felt.js) and a line of stitches inside the edge */
+.felt { --ink: #3d2a25; --edge: rgba(92, 52, 42, 0.3); --lift: 0 3px 0 rgba(92, 52, 42, 0.32), 0 6px 12px rgba(60, 28, 24, 0.24); }
+:where(.felt) :is(.level-bar, .pill, .round, .goal, .placing, .sheet, .btn, .tile, .recipe, .slot.full, .modal-card, .lesson-dots i, #lesson, .lesson-pick, .speech, .own input), .felt .round.alert::after { border-width: 2px; border-color: var(--edge); }
+.felt :is(.pill, .round, .goal, .placing, .btn, .tile, .modal-card, .lesson-pick), .felt .sheet .close { box-shadow: var(--lift); }
+.felt :is(.pill, .round, .goal, .placing, .sheet, .modal-card, .btn, .tile, .recipe, .slot.full, .lesson-pick, .toast, .speech, .news, .level-bar, .level-bar i, .unsaved) { background-image: var(--felt); background-size: 170px; }
+.felt :is(.pill, .round, .goal, .placing, .btn, .tile, .recipe, .lesson-pick, .speech) { outline: 1.5px dashed rgba(120, 70, 56, 0.42); outline-offset: -6px; }
+.felt :is(.modal-card, .sheet) { outline: 2px dashed rgba(190, 70, 116, 0.5); outline-offset: -9px; }
+.felt .sheet { padding-left: 20px; padding-right: 20px; }
+.felt .btn-go { outline-color: rgba(48, 98, 34, 0.6); }
+.felt .btn-pink, .felt #build-btn { outline-color: rgba(178, 52, 100, 0.5); }
+.felt :is(.tile, .btn, .lesson-pick):disabled { border-color: rgba(120, 108, 98, 0.4); outline-color: rgba(120, 108, 98, 0.4); box-shadow: none; }
+.felt :focus-visible { outline: 3px solid var(--pink) !important; outline-offset: 2px !important; }
+@media (min-width: 900px) { .felt .sheet { border-bottom: 2px solid var(--edge); box-shadow: var(--lift); } }
