@@ -440,3 +440,12 @@ window.TOWN_QUIET = [
   'You tell {name} about your own day for once. {name} listens to every bit of it.',
   'You and {name} fold the clean cloths. By the end you’re laughing about nothing.'
 ];
+
+// The regular customers, and what they call out while they wait
+window.TOWN_FACES = [
+  { id: 'junho', name: 'Junho', lines: ['Is it ready yet?!', 'Gimme gimme gimme!', 'Extra everything, please!'] },
+  { id: 'jang', name: 'Jang', lines: ['Make it quick.', 'Hmph. The usual.', '...Please.'] },
+  { id: 'auntie', name: 'A neighbour', lines: ['One for the road, please!'] },
+  { id: 'grandpa', name: 'A neighbour', lines: ['Something nice and cold, please.'] },
+  { id: 'kid', name: 'A neighbour', lines: ['Yay, bingsoo!'] }
+];

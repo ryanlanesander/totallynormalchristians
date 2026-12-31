@@ -5,7 +5,7 @@
   'use strict';
   const { P, HW, HH, pic, label, bubble } = window.TOWN_SCENE;
   const Scene = window.TOWN_SCENE;
-  const Lesson = window.TOWN_LESSON, JOBS = Lesson.JOBS, FOLK = window.TOWN_FOLK, HUNGRY = window.TOWN_HUNGRY, HEARTS = window.TOWN_HEARTS, KNACKS = window.TOWN_KNACKS, STORIES = window.TOWN_STORIES, QUIET = window.TOWN_QUIET, GIFTED = window.TOWN_GIFTS, GIFT_OF = window.TOWN_GIFT_OF, PALS = window.TOWN_PALS, ROAD = window.TOWN_ROAD;
+  const Lesson = window.TOWN_LESSON, JOBS = Lesson.JOBS, FOLK = window.TOWN_FOLK, HUNGRY = window.TOWN_HUNGRY, HEARTS = window.TOWN_HEARTS, KNACKS = window.TOWN_KNACKS, STORIES = window.TOWN_STORIES, QUIET = window.TOWN_QUIET, GIFTED = window.TOWN_GIFTS, GIFT_OF = window.TOWN_GIFT_OF, PALS = window.TOWN_PALS, ROAD = window.TOWN_ROAD, STAY = window.TOWN_STAY, FACES = window.TOWN_FACES;
   const $ = (id) => document.getElementById(id);
   const still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -82,13 +82,6 @@
     { id: 'far-west', x: 0, y: 0, cost: 700, level: 7 }
   ];
   const LEVELS = [0, 0, 28, 75, 160, 300, 500, 760, 1080, 1480, 2000]; // total experience needed for each level
-  const FACES = [
-    { id: 'junho', name: 'Junho', lines: ['Is it ready yet?!', 'Gimme gimme gimme!', 'Extra everything, please!'] },
-    { id: 'jang', name: 'Jang', lines: ['Make it quick.', 'Hmph. The usual.', '...Please.'] },
-    { id: 'auntie', name: 'A neighbour', lines: ['One for the road, please!'] },
-    { id: 'grandpa', name: 'A neighbour', lines: ['Something nice and cold, please.'] },
-    { id: 'kid', name: 'A neighbour', lines: ['Yay, bingsoo!'] }
-  ];
   // A second gardener has a place once there are this many plots. One quick gardener keeps about 7 going without a pause
   // (a plot takes 2 visits, one every 2 seconds or so), so by 10 there's real work for two.
   const TWO_GARDENERS = 10;
@@ -795,12 +788,7 @@
   function letter(who) {
     openModal('<div class="art">' + img(who) + img('heart') + '</div><h2 id="modal-title" class="lesson-title">A letter from ' + folk(who).name + '</h2>' + says(ROAD[who].letter) + '<p>' + folk(who).name + ' has made a home somewhere else. You were part of the way there.</p>' + DONE + 'Keep it somewhere safe</button>');
   }
-  // Ask someone who's thinking of leaving. As with the other talks, the first reply is the one that helps.
-  const STAY = [
-    ['I’d love it if you stayed. And if you have to go, you’ll go with our love.', 'You’re not going to talk me out of it? ... Huh. That makes it harder to go, you know. Let me sleep on it.'],
-    ['After everything we’ve done for you?', 'I know what you’ve done. I count it every night. That’s part of what’s so heavy.'],
-    ['Go on, then. You won’t get far.', 'I’ve heard that one before. I got quite far, that time.']
-  ];
+  // Ask someone who's thinking of leaving. Their replies are in STAY; as with the other talks, the first is the one that helps.
   function askWhy(w) {
     if (!w.restless || w.restless.heard || now() < (w.talkAt || 0)) { sound('no'); return; }
     sound('pop'); talkModal(w, folk(w.who).name, says(ROAD[w.who].say), choices(w, 'stay', STAY));

@@ -164,3 +164,10 @@ window.TOWN_ROAD = {
     news: ['There’s smoke up the valley, where nobody’s lived since the flood.', 'A miller heard someone up there, shouting at the river. He says that it sounded friendly.'], back: 'It was all stones. Four hundred rows of stones. I sat down and had a proper cry, and then I wanted your awful soup. So.',
     letter: 'Nine rows. It’s mostly stones, but I got NINE ROWS up. Two other families have come back as well. I lost my temper at one, and then I went back and said sorry before dark. The river’s being good. I’m sending you beans. They’re the first ones.' }
 };
+
+// What you can say to someone who's thinking about leaving, and what they answer. The first is the one that helps.
+window.TOWN_STAY = [
+  ['I’d love it if you stayed. And if you have to go, you’ll go with our love.', 'You’re not going to talk me out of it? ... Huh. That makes it harder to go, you know. Let me sleep on it.'],
+  ['After everything we’ve done for you?', 'I know what you’ve done. I count it every night. That’s part of what’s so heavy.'],
+  ['Go on, then. You won’t get far.', 'I’ve heard that one before. I got quite far, that time.']
+];

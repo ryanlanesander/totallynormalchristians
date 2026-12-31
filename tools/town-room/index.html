@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Bingsoo Town writers’ room</title>
+<meta name="claude:search" content="A character bible and story editor for a cartoon town-building game. Read each character's bio, gift, struggle and traits, check how faith, hope and love are spread in a balance table, and read or edit every line of dialogue. Pink and cream with chunky dark outlines and cartoon portraits.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--ink:#15110f;--paper:#fffdf8;--pink:#e84a8a;--soft:#f7bfd4;--wash:#fde9f0;--muted:#5d524b;--faith:#cfe3f8;--hope:#d3efcd;--love:#fbd0df}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--wash);color:var(--ink);font:500 16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,button,select,.btn{font-family:Fredoka,Nunito,sans-serif;font-weight:600}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,4vw,34px);line-height:1.05}h2{font-size:clamp(24px,3.4vw,32px);line-height:1.1}h3{font-size:19px;line-height:1.25}
+header{background:var(--pink);color:#fff;border-bottom:4px solid var(--ink)}
+.in{max-width:1180px;margin:auto;padding-inline:max(16px,3vw)}
+header .in{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;padding-block:14px}
+header svg{width:56px;height:56px;flex:none}header h1{flex:1 1 240px}
+nav{display:flex;flex-wrap:wrap;gap:8px}nav a{white-space:nowrap}
+nav a{min-height:44px;padding:8px 16px;border:3px solid var(--ink);border-radius:99px;background:var(--paper);color:var(--ink);font:600 16px/1.4 Fredoka,sans-serif;text-decoration:none}
+nav a[aria-current]{background:#ffde59}
+#note{padding-block:10px;font-weight:700}#note:empty{display:none}
+main{padding-block:26px 72px}
+main>section>*+*{margin-top:16px}
+.lede{max-width:68ch;color:var(--muted)}
+.cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+.card,.box{background:var(--paper);border:3px solid var(--ink);border-radius:20px}
+.card{display:block;color:inherit;text-decoration:none;overflow:hidden;box-shadow:4px 4px 0 var(--ink)}
+.card .top{display:flex;align-items:end;justify-content:center;height:128px;background:var(--soft);border-bottom:3px solid var(--ink)}
+.top.faith{background:var(--faith)}.top.hope{background:var(--hope)}.top.love{background:var(--love)}
+.card svg.face{width:122px;height:122px;display:block}
+.card .txt{padding:12px 16px 16px;display:grid;gap:6px}
+.card p{font-size:15px;line-height:1.45}
+.box{padding:16px 18px}
+.sign{display:inline-flex;align-items:center;gap:5px;padding:1px 10px 1px 6px;border-radius:99px;font:700 15px/1.6 Nunito,sans-serif;vertical-align:middle;white-space:nowrap}
+.sign svg{width:18px;height:18px}.sign.faith{background:var(--faith)}.sign.hope{background:var(--hope)}.sign.love{background:var(--love)}
+.who{display:grid;grid-template-columns:210px minmax(0,1fr);gap:22px;align-items:start}
+.who .pic{border:3px solid var(--ink);border-radius:24px;overflow:hidden;display:grid;place-items:end center;padding-top:16px}
+.who .pic svg{width:100%;display:block}
+.traits{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px 22px;margin:14px 0 0}
+.traits dt{font-weight:700;color:var(--muted);font-size:14px}.traits dd{margin:2px 0 0}
+.groups{display:grid;gap:14px}
+details.box{padding:0}details.box>summary{list-style:none;cursor:pointer;padding:13px 18px;font:600 19px/1.3 Fredoka,sans-serif;display:flex;gap:10px;align-items:center}
+summary::-webkit-details-marker{display:none}summary::before{content:'';width:10px;height:10px;border:solid var(--ink);border-width:0 3px 3px 0;transform:rotate(-45deg);flex:none;transition:transform .15s}details[open]>summary::before{transform:rotate(45deg)}
+summary small{margin-left:auto;font:700 14px Nunito,sans-serif;color:var(--muted)}
+details>.lines{padding:2px 18px 18px}
+.lines{display:grid;gap:10px}
+.lines h4{margin:10px 0 -4px;font:600 16px/1.3 Fredoka,sans-serif}
+.row{display:grid;grid-template-columns:132px minmax(0,1fr);gap:4px 12px;align-items:start}
+.row>b{font-size:14px;line-height:1.35;color:var(--muted);padding-top:9px}
+.f{padding:7px 11px;border:2px solid #e2d6cb;border-radius:12px;background:#fff;cursor:text;white-space:pre-wrap;overflow-wrap:anywhere}
+.f:hover{border-color:var(--pink)}.f.ed{background:#fff6cf;border-color:#d9b23c}
+.f:empty::before{content:attr(data-ph);color:#857a72}
+.ro .f{cursor:default}.ro .f:hover{border-color:#e2d6cb}
+textarea.f{display:block;width:100%;font:inherit;color:inherit;border-color:var(--pink);resize:none;overflow:hidden;outline:3px solid var(--soft)}
+.was{margin-top:4px;font-size:14px;color:var(--muted)}.was button{margin-left:6px}
+.link{border:0;background:none;padding:8px 2px;color:#a8235f;font-size:14px;text-decoration:underline;cursor:pointer}
+.good{color:#2f6d25}
+.talk{display:grid;gap:8px}.talk .say{max-width:88%;display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 8px}.talk .say svg{width:44px;height:44px}.talk .say.b{justify-self:end}
+.say b{font-size:14px;display:block}
+.tools{display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}
+input,select{width:100%;min-height:46px;padding:8px 12px;font-size:16px;border:3px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink)}
+input{font-family:inherit}
+label{display:grid;gap:4px;font-weight:700;font-size:14px}
+.btn{min-height:44px;padding:8px 18px;border:3px solid var(--ink);border-radius:99px;background:#a9dd84;color:var(--ink);font-size:16px;cursor:pointer;text-decoration:none;display:inline-block}
+.btn.plain{background:#fff}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+header :focus-visible{outline-color:#fff}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.three>div{border:3px solid var(--ink);border-radius:22px;padding:16px;display:grid;gap:8px;align-content:start}
+.three .big{font:700 44px/1 Fredoka,sans-serif;display:flex;align-items:center;gap:10px}.three .big svg{width:44px;height:44px}
+.faces{display:flex;flex-wrap:wrap;gap:2px}.faces a{display:block;width:58px;color:inherit;text-align:center;font-size:13px;line-height:1.2;text-decoration:none;font-weight:700}.faces svg{width:54px;height:54px}
+.scroll{overflow-x:auto;border:3px solid var(--ink);border-radius:20px;background:var(--paper)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #eadfd4;vertical-align:middle}thead th{font:600 15px Fredoka,sans-serif;background:var(--soft)}tr:last-child>*{border-bottom:0}
+td select{min-height:44px;width:auto;border-width:2px}.num{text-align:right;font-variant-numeric:tabular-nums}
+.name{white-space:nowrap}.name svg{width:34px;height:34px;vertical-align:middle;margin-right:6px}.name a{color:inherit;font-weight:700}
+.grid td,.grid thead th{text-align:center;padding:6px 4px}.grid td{width:9%}.grid .on{background:var(--love)}.grid .self{background:#efe6dc}.grid thead svg{width:34px;height:34px;display:block;margin:auto}.grid thead th{font-size:13px}.grid td:not(.name) svg{width:22px;height:22px;display:block;margin:auto}
+.bars{display:grid;gap:8px}.bar{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:center}.bar i{display:flex;align-items:center;gap:2px;font-style:normal}.bar svg{width:38px;height:38px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+ul{margin:0;padding-left:20px}
+#save{position:fixed;right:16px;bottom:16px;padding:8px 16px;border-radius:99px;background:var(--ink);color:#fff;font-weight:700;opacity:0;transition:opacity .2s;pointer-events:none}#save.on{opacity:1}
+@media(max-width:640px){nav{gap:6px;width:100%}nav a{flex:1 1 auto;padding:8px 6px;font-size:15px;text-align:center}.who{grid-template-columns:1fr}.who .pic{width:170px}.tools,.three{grid-template-columns:1fr}.row{grid-template-columns:1fr}.row>b{padding-top:4px}.talk .say{max-width:100%}.grid .name svg{display:none}.grid .name{font-size:13px;padding-inline:8px;position:sticky;left:0;background:var(--paper)}.grid td{min-width:38px}header svg{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header><div class="in"><span id="logo"></span><h1>Bingsoo Town writers’ room</h1><nav aria-label="Pages"><a href="#characters">Characters</a><a href="#balance">Balance</a><a href="#stories">Stories</a><a href="#changes">Changes <span id="count"></span></a></nav></div></header>
+<div class="in" id="note" role="status">Looking for your saved edits…</div>
+<main class="in" id="main"></main>
+<div id="save" role="status" aria-live="polite"></div>
+<script src="bingsoo-town-art.js"></script><script src="bingsoo-town-hearts.js"></script><script src="bingsoo-town-friends.js"></script><script src="bios.js"></script>
+<script>
+{
+const W = window, ART = W.TOWN_ART, FOLK = W.TOWN_FOLK, $ = (id) => document.getElementById(id);
+// Everything that can be edited, straight from the game's own files. A line's name is its place in here, such as hearts.suni.kind.0
+const BASE = { hearts: W.TOWN_HEARTS, stories: W.TOWN_STORIES, road: W.TOWN_ROAD, pals: W.TOWN_PALS, knacks: W.TOWN_KNACKS, jar: W.TOWN_JAR, quiet: W.TOWN_QUIET, gifts: W.TOWN_GIFTS, giftOf: W.TOWN_GIFT_OF, stay: W.TOWN_STAY, bios: W.TOWN_BIOS,
+  folk: Object.fromEntries(FOLK.map((f) => [f.id, f])), faces: Object.fromEntries(W.TOWN_FACES.map((f) => [f.id, f])), hungry: Object.fromEntries(W.TOWN_HUNGRY.map((f) => [f.id, f])), note: {} };
+const GIFTS = ['faith', 'hope', 'love'], IDS = FOLK.map((f) => f.id), NAME = (id) => (id === 'eun' ? 'Eun' : (BASE.folk[id] || BASE.faces[id] || BASE.hungry[id]).name);
+const LOVES = { blanket: 'A warm blanket', lantern: 'A little lantern', book: 'A reading book', flute: 'A bamboo flute', socks: 'New socks', tteok: 'Rice cakes', bowl_redbean: 'Red bean bingsoo', bowl_strawberry: 'Strawberry bingsoo', bowl_injeolmi: 'Injeolmi bingsoo', bowl_sesame: 'Black sesame bingsoo' };
+const EFFECT = { patience: 'Customers wait longer', tips: 'Customers pay a little more', guests: 'New customers come sooner', peace: 'Fewer hard days for everyone' };
+const JOB = { garden: 'Gardener', icehouse: 'Ice cutter', shaver: 'Ice shaver', pot: 'Bean cook', mortar: 'Rice pounder', millstone: 'Miller', shop: 'Bingsoo maker', counter: 'Server' };
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+let clip = 0;
+const pic = (id, cls) => '<svg viewBox="0 0 100 100" aria-hidden="true"' + (cls ? ' class="' + cls + '"' : '') + '>' + ART[id].replace(/id="([^"]+)"/g, (m, k) => 'id="' + k + '-' + (++clip) + '"') + '</svg>';
+
+// ---------- Edits: one saved record for each changed line ----------
+const edits = new Map(); // path -> { text, was, by, at }
+let db = null, me = null, user = null, canSave = false, names = {};
+const base = (p) => { let o = BASE; for (const k of p.split('.')) { o = o == null ? undefined : o[k]; } return typeof o === 'string' ? o : ''; };
+const known = (p) => /^note\./.test(p) || base(p) !== '';
+const now = (p) => (edits.has(p) ? edits.get(p).text : base(p));
+const changed = (p) => edits.has(p) && edits.get(p).text !== base(p);
+const pending = () => [...edits.keys()].filter((p) => known(p) && changed(p) && !/^note\./.test(p)).sort();
+let saveTimer; const say = (t, stay) => { const e = $('save'); e.textContent = t; e.classList.add('on'); clearTimeout(saveTimer); if (!stay) saveTimer = setTimeout(() => e.classList.remove('on'), 1800); };
+const failed = new Set(); // lines that couldn't be saved: they stay on the page, and saving is tried again
+const busy = new Map(); // path -> the write in progress, so each line saves one at a time
+function put(p, text) {
+  text = text.trim(); if (!/^note\./.test(p)) text = text.replace(/'/g, '’').replace(/\s*\n\s*/g, ' '); // the way the game's files write it
+  if (!text && !/^note\./.test(p)) text = base(p); if (text === now(p) && !failed.has(p)) return Promise.resolve();
+  failed.delete(p);
+  const back = text === base(p); if (back) edits.delete(p); else edits.set(p, { text, was: base(p), by: me, at: Date.now() });
+  count(); say('Saving…', true);
+  const job = (busy.get(p) || Promise.resolve()).then(() => { const d = db.doc('edits/' + p); return back ? d.delete() : d.set({ path: p, text, was: base(p), by: me || '', at: Date.now() }); })
+    .then(() => { if (busy.get(p) === job) { busy.delete(p); if (!busy.size) say('Saved'); } }, (e) => {
+      if (busy.get(p) === job) { busy.delete(p); failed.add(p); }
+      say(e && e.code === 'invalid_argument' ? 'Not saved. Ask Ryan to share this page with you as an Editor.' : 'Not saved. Your words are still here, and saving will be tried again. Keep this page open.', true);
+      if (!(e && e.code === 'invalid_argument')) setTimeout(() => { if (failed.has(p)) put(p, now(p)); }, 8000); });
+  busy.set(p, job); return job;
+}
+function count() { const n = pending().length; $('count').textContent = n ? '(' + n + ')' : ''; }
+
+// ---------- Lines you can edit ----------
+const field = (p, ph) => '<div><div class="f' + (changed(p) ? ' ed' : '') + '" data-p="' + p + '" data-ph="' + (ph || '') + '" tabindex="0" role="button" aria-label="Edit: ' + esc(now(p) || ph || '') + '">' + esc(now(p)) + '</div><div class="was" data-was="' + p + '">' + was(p) + '</div></div>';
+const was = (p) => (!changed(p) || /^note\./.test(p) ? '' : (/^bios\./.test(p) ? 'Before: ' : 'In the game: ') + esc(base(p)) + '<button type="button" class="link" data-undo="' + p + '">Put it back</button>');
+const row = (label, p) => '<div class="row"><b>' + esc(label) + '</b>' + field(p) + '</div>';
+function refresh(p) {
+  document.querySelectorAll('div.f[data-p="' + p + '"]').forEach((e) => { e.textContent = now(p); e.classList.toggle('ed', changed(p)); e.setAttribute('aria-label', 'Edit: ' + now(p)); });
+  document.querySelectorAll('[data-was="' + p + '"]').forEach((e) => { e.innerHTML = was(p); });
+}
+function open(e) {
+  if (!canSave) { say('Editing opens once your saved edits have loaded'); return; }
+  const p = e.dataset.p, t = document.createElement('textarea'); t.className = 'f'; t.value = now(p); t.maxLength = 3000; t.id = 'edit-' + p; t.setAttribute('aria-label', 'Editing'); t.dataset.editing = p;
+  const fit = () => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 4 + 'px'; }; let timer, gone = false;
+  t.oninput = () => { fit(); clearTimeout(timer); timer = setTimeout(() => put(p, t.value), 900); };
+  const done = () => { if (gone) return; gone = true; clearTimeout(timer); put(p, t.value); t.replaceWith(e); refresh(p); };
+  t.onblur = done; t.onkeydown = (k) => { if (k.key === 'Escape' || (k.key === 'Enter' && (k.metaKey || k.ctrlKey))) { done(); e.focus(); } };
+  e.replaceWith(t); fit(); t.focus();
+}
+
+// ---------- What there is to read, in groups ----------
+const lifts = (g) => BASE.gifts[g].lifts, helper = (g) => GIFTS.find((k) => lifts(k) === g), gift = (id) => now('giftOf.' + id);
+const helps = (a, b) => a !== b && lifts(gift(a)) === gift(b);
+const sign = (g) => '<span class="sign ' + g + '">' + pic(g) + esc(BASE.gifts[g].name) + '</span>';
+const seq = (o) => Object.keys(o);
+const KINDS = [['pals', 'Friendships'], ['stories', 'Everyday stories'], ['talks', 'Hard talks'], ['first', 'First words and good days'], ['kind', 'Kind words'], ['hard', 'Really bad days'], ['road', 'Leaving, letters and homecomings'], ['ideas', 'Ideas for the shop'], ['town', 'Around town']];
+const replies = (p, list) => list.map((r, i) => row(i ? 'You could also say' : 'What helps', p + '.' + i + '.0') + row('They answer', p + '.' + i + '.1')).join('');
+// Each group: { kind, who: [ids], title, paths, html }
+function groups() {
+  const out = [], add = (kind, who, title, paths, html) => out.push({ kind, who, title, paths, html });
+  const under = (p) => { const l = [], walk = (o, q) => { if (typeof o === 'string') { if (o) l.push(q); } else if (o && typeof o === 'object') seq(o).forEach((k) => walk(o[k], q + '.' + k)); }; let o = BASE; p.split('.').forEach((k) => { o = o[k]; }); walk(o, p); return l; };
+  seq(BASE.pals).forEach((key) => { const ab = key.split('+'); BASE.pals[key].forEach((s, i) => { const p = 'pals.' + key + '.' + i;
+    add('pals', ab, NAME(ab[0]) + ' and ' + NAME(ab[1]) + (i ? ': like family' : ': becoming friends'), under(p), () => '<div class="talk">' + s.map((t, j) => (t ? '<div class="say ' + (j % 2 ? 'b' : '') + '">' + pic(ab[j % 2]) + '<div><b>' + NAME(ab[j % 2]) + '</b>' + field(p + '.' + j) + '</div></div>' : '')).join('') + '</div>'); }); });
+  IDS.forEach((id) => { const h = BASE.hearts[id], n = NAME(id), H = 'hearts.' + id;
+    add('first', [id], n + ': first words and good days', ['folk.' + id + '.hello', 'folk.' + id + '.thanks', ...under(H + '.chats')], () => row('By the river', 'folk.' + id + '.hello') + row('When hired', 'folk.' + id + '.thanks') + h.chats.map((c, i) => row('Good day ' + (i + 1), H + '.chats.' + i)).join(''));
+    h.talks.forEach((t, i) => add('talks', [id], n + ': hard talk ' + (i + 1), under(H + '.talks.' + i), () => row(n + ' says', H + '.talks.' + i + '.say') + replies(H + '.talks.' + i + '.replies', t.replies) + row('What you learn', H + '.talks.' + i + '.fact')));
+    add('talks', [id], n + ': on later hard days', under(H + '.again'), () => row(n + ' says', H + '.again.say') + replies(H + '.again.replies', h.again.replies));
+    const S = BASE.stories[id]; add('stories', [id], n + ': everyday story', under('stories.' + id), () => S.talks.map((t, i) => { const p = 'stories.' + id + '.talks.' + i; return '<h4>Day ' + (i + 1) + '</h4>' + row(n + ' says', p + '.0') + row('You ask', p + '.1.0') + row('They answer', p + '.1.1') + row('Or you say', p + '.2.0') + row('They answer', p + '.2.1'); }).join('') + '<h4>Afterwards</h4>' + row('What you learn', 'stories.' + id + '.after'));
+    add('kind', [id], n + ': kind words to you', [...under(H + '.kind'), H + '.pray'], () => h.kind.map((c, i) => row('Kind word ' + (i + 1), H + '.kind.' + i)).join('') + row('Evening prayer', H + '.pray'));
+    if (h.hard && h.hard.missing) add('hard', [id], n + ' goes missing', under(H + '.hard').filter((p) => !/places/.test(p)), () => row('Morning news', H + '.hard.gone') + row('Where to look', H + '.hard.hint') + h.hard.found.map((f, i) => '<h4>When you find ' + n + (i ? ', another time' : '') + '</h4>' + row(n + ' says', H + '.hard.found.' + i + '.say') + replies(H + '.hard.found.' + i + '.replies', f.replies)).join(''));
+    if (h.hard && h.hard.steals) add('hard', [id], n + ' takes coins', under(H + '.hard'), () => row('Morning news', H + '.hard.took') + row(n + ' says', H + '.hard.caught.say') + ['Let them go, door open', 'Throw them out', 'Look away'].map((k, i) => row(k, H + '.hard.caught.replies.' + i + '.0') + row('They answer', H + '.hard.caught.replies.' + i + '.1')).join('') + h.hard.signs.map((c, i) => row('Word from the road ' + (i + 1), H + '.hard.signs.' + i)).join('') + row('Coming home', H + '.hard.back'));
+    add('road', [id], n + ': leaving and after', under('road.' + id), () => [['sign', 'The first sign'], ['say', 'If you ask'], ['stays', 'If they stay'], ['bye', 'The goodbye note'], ['news.0', 'Word from the road'], ['news.1', 'More word'], ['back', 'If they come home'], ['letter', 'If they settle elsewhere']].map(([k, l]) => row(l, 'road.' + id + '.' + k)).join(''));
+    add('ideas', [id], n + ': ' + h.idea.name, [H + '.idea.name', H + '.idea.say'], () => row('The idea', H + '.idea.name') + row(n + ' says', H + '.idea.say'));
+  });
+  add('road', [], 'Asking anyone to stay', under('stay'), () => replies('stay', BASE.stay));
+  seq(BASE.knacks).forEach((j) => add('ideas', [], JOB[j] + ': a better way to do it', under('knacks.' + j), () => row('The idea', 'knacks.' + j + '.name') + row('They say', 'knacks.' + j + '.say')));
+  add('town', [], 'Quiet days together', under('quiet'), () => '<p class="lede">{name} becomes the helper’s name.</p>' + BASE.quiet.map((c, i) => row('Quiet day ' + (i + 1), 'quiet.' + i)).join(''));
+  add('town', [], 'Where the evening jar went', under('jar'), () => BASE.jar.map((c, i) => row('Morning news ' + (i + 1), 'jar.' + i)).join(''));
+  add('town', [], 'What the gifts mean', GIFTS.flatMap((g) => ['about', 'struggle', 'needs'].map((k) => 'gifts.' + g + '.' + k)), () => GIFTS.map((g) => '<h4>' + BASE.gifts[g].name + '</h4>' + row('The gift', 'gifts.' + g + '.about') + row('The struggle', 'gifts.' + g + '.struggle') + row('What helps', 'gifts.' + g + '.needs')).join(''));
+  seq(BASE.faces).concat(seq(BASE.hungry)).forEach((id) => { const r = BASE.faces[id] ? 'faces.' : 'hungry.', o = BASE.faces[id] || BASE.hungry[id]; add('town', [id], NAME(id) + (['auntie', 'grandpa', 'kid'].includes(id) ? ' (' + id + ')' : ''), under(r + id + '.lines').concat(o.thanks ? under(r + id + '.thanks') : []), () => o.lines.map((c, i) => row('Says', r + id + '.lines.' + i)).join('') + (o.thanks || []).map((c, i) => row('When fed', r + id + '.thanks.' + i)).join('')); });
+  return out;
+}
+const ALL = groups();
+const isOpen = new Set();
+const block = (g) => { const k = ALL.indexOf(g), n = g.paths.filter(changed).length; return '<details class="box" data-g="' + k + '"' + (isOpen.has(k) ? ' open' : '') + '><summary><span>' + esc(g.title) + '</span><small>' + (n ? n + ' edited' : '') + '</small></summary><div class="lines">' + (isOpen.has(k) ? g.html() : '') + '</div></details>'; };
+
+// ---------- Pages ----------
+const words = (id) => ALL.filter((g) => g.who.includes(id) && g.kind !== 'town').reduce((n, g) => n + g.paths.filter((p) => g.kind !== 'pals' || g.who[p.split('.').pop() % 2] === id).reduce((k, p) => k + now(p).split(/\s+/).length, 0), 0);
+const hardDay = (id) => { const h = BASE.hearts[id].hard; return !h ? 'Has hard days, but never disappears' : h.steals ? 'May take coins' : h.places.length > 1 ? 'Goes missing, outside or at home' : h.places[0] === 'home' ? 'Stays behind the door' : 'Goes missing outside'; };
+const giftPick = (id) => '<select id="gift-' + id + '" data-gift="' + id + '" aria-label="' + NAME(id) + '’s gift"' + (canSave ? '' : ' disabled') + '>' + GIFTS.map((g) => '<option value="' + g + '"' + (gift(id) === g ? ' selected' : '') + '>' + BASE.gifts[g].name + '</option>').join('') + '</select>';
+const linkTo = (id) => '<a href="#' + id + '">' + pic(id) + NAME(id) + '</a>';
+const list = (ids) => (ids.length ? ids.map(NAME).join(', ') : 'Nobody');
+const VIEWS = {
+  characters() {
+    const card = (id, g) => '<a class="card" href="#' + id + '"><div class="top ' + (g || '') + '">' + pic(id, 'face') + '</div><div class="txt"><h3>' + NAME(id) + (g ? ' ' + sign(g) : '') + '</h3><p>' + esc(now('bios.' + id)) + '</p></div></a>';
+    return '<h2>The helpers</h2><p class="lede">Nine people who come along the river road looking for work. Open one to see everything about them, and to change it.</p><div class="cast">' + IDS.map((id) => card(id, gift(id))).join('') + '</div>' +
+      '<h2>Around town</h2><div class="cast">' + ['eun', ...seq(BASE.faces), ...seq(BASE.hungry)].map((id) => card(id)).join('') + '</div>';
+  },
+  person(id) {
+    const top = '<p><a class="link" href="#characters">All the characters</a></p>', mine = ALL.filter((g) => g.who.includes(id)), note = '<div class="box"><h3>Notes to each other</h3><p class="lede">For ideas and questions. These never go in the game.</p><div style="margin-top:8px">' + field('note.' + id, 'Write a note about ' + NAME(id)) + '</div></div>';
+    if (!BASE.folk[id]) return top + '<div class="who"><div class="pic top">' + pic(id) + '</div><div><h2>' + NAME(id) + '</h2><div style="margin-top:12px">' + field('bios.' + id) + '</div></div></div>' + note + '<div class="groups">' + mine.map(block).join('') + '</div>';
+    const g = gift(id), G = BASE.gifts[g], h = BASE.hearts[id];
+    const t = [['Gift', sign(g) + ' ' + esc(now('gifts.' + g + '.about'))], ['Struggle', esc(now('gifts.' + g + '.struggle'))], ['Helped by', sign(helper(g)) + ' ' + list(IDS.filter((k) => helps(k, id)))], ['Helps', sign(G.lifts) + ' ' + list(IDS.filter((k) => helps(id, k)))],
+      ['On a really bad day', hardDay(id)], ['Favorite gift', LOVES[h.loves]], ['Idea for the shop', esc(now('hearts.' + id + '.idea.name')) + '. ' + EFFECT[h.idea.effect] + '.'], ['Change the gift', giftPick(id)]];
+    return top + '<div class="who"><div class="pic top ' + g + '">' + pic(id) + '</div><div><h2>' + NAME(id) + '</h2><div style="margin-top:12px">' + field('bios.' + id) + '</div><dl class="traits">' + t.map(([a, b]) => '<div><dt>' + a + '</dt><dd>' + b + '</dd></div>').join('') + '</dl></div></div>' + note +
+      '<h3>Everything ' + NAME(id) + ' says</h3><div class="groups">' + mine.filter((k) => k.kind !== 'pals').map(block).join('') + '</div><h3>With the others</h3><div class="groups">' + mine.filter((k) => k.kind === 'pals').map(block).join('') + '</div>';
+  },
+  balance() {
+    const by = Object.fromEntries(GIFTS.map((g) => [g, IDS.filter((id) => gift(id) === g)])), sizes = GIFTS.map((g) => by[g].length), notes = [];
+    if (Math.max(...sizes) - Math.min(...sizes) === 0) notes.push('Each gift has ' + sizes[0] + ' people, so everybody has the same number of friends who can help on a hard day.');
+    else GIFTS.forEach((g) => { const k = by[helper(g)].length; if (by[g].length) notes.push(BASE.gifts[g].name + ' has ' + by[g].length + ', and ' + (k ? k + (k === 1 ? ' person' : ' people') + ' with ' + BASE.gifts[helper(g)].name.toLowerCase() + ' can help them.' : 'nobody can help them on a hard day.')); });
+    const spread = (title, of, keys) => { const m = {}; IDS.forEach((id) => { (m[of(id)] = m[of(id)] || []).push(id); }); return '<div class="box"><h3>' + title + '</h3><div class="bars" style="margin-top:10px">' + (keys || seq(m)).map((k) => '<div class="bar"><span>' + k + '</span><i>' + ((m[k] || []).map((id) => pic(id)).join('') || 'Nobody') + '</i></div>').join('') + '</div></div>'; };
+    const n = Object.fromEntries(IDS.map((id) => [id, words(id)]));
+    return '<h2>' + (new Set(sizes).size === 1 ? 'Faith, hope and love are even' : 'Faith, hope and love are uneven') + '</h2><div class="lede">' + notes.map((t) => '<p>' + t + '</p>').join('') + '</div>' +
+      '<div class="three">' + ['love', 'faith', 'hope'].map((g) => '<div style="background:var(--' + g + ')"><div class="big">' + pic(g) + by[g].length + '</div><h3>' + BASE.gifts[g].name + '</h3><p>' + BASE.gifts[g].name + ' ' + BASE.gifts[g].helps + ' ' + lifts(g) + '’s hard days. ' + esc(now('gifts.' + g + '.struggle')) + '</p><div class="faces">' + by[g].map(linkTo).join('') + '</div></div>').join('') + '</div>' +
+      '<h3>Everyone side by side</h3><div class="scroll"><table><thead><tr><th>Name</th><th>Gift</th><th>Helped by</th><th>On a really bad day</th><th>Shop idea</th><th class="num">Words written</th></tr></thead><tbody>' +
+      IDS.map((id) => '<tr><td class="name">' + pic(id) + '<a href="#' + id + '">' + NAME(id) + '</a></td><td>' + giftPick(id) + '</td><td>' + list(IDS.filter((k) => helps(k, id))) + '</td><td>' + hardDay(id) + '</td><td>' + EFFECT[BASE.hearts[id].idea.effect] + '</td><td class="num">' + n[id].toLocaleString() + '</td></tr>').join('') + '</tbody></table></div>' +
+      '<h3>Who helps whom</h3><p class="lede">Read across: the person on the left helps with the hard days of everyone who has a heart in their row.</p><div class="scroll"><table class="grid"><thead><tr><th></th>' + IDS.map((id) => '<th>' + pic(id) + NAME(id) + '</th>').join('') + '</tr></thead><tbody>' +
+      IDS.map((a) => '<tr><td class="name" style="text-align:left">' + pic(a) + '<b>' + NAME(a) + '</b></td>' + IDS.map((b) => '<td class="' + (a === b ? 'self' : helps(a, b) ? 'on' : '') + '">' + (helps(a, b) ? pic('love') + '<span hidden>helps</span>' : '') + '</td>').join('') + '</tr>').join('') + '</tbody></table></div>' +
+      '<div class="two">' + spread('Really bad days', hardDay) + spread('What their shop ideas do', (id) => EFFECT[BASE.hearts[id].idea.effect], Object.values(EFFECT)) + '</div>';
+  },
+  stories() {
+    return '<h2>Every story in the game</h2><p class="lede">Open one and click any line to change it. It saves by itself, for both of you.</p><div class="tools"><label for="q">Search the words<input id="q" type="search" autocomplete="off" value="' + esc(look.q) + '"></label>' +
+      '<label for="kind">Kind of story<select id="kind"><option value="">All of them</option>' + KINDS.map(([k, t]) => '<option value="' + k + '"' + (look.kind === k ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>' +
+      '<label for="who">With<select id="who"><option value="">Anyone</option>' + IDS.map((id) => '<option value="' + id + '"' + (look.who === id ? ' selected' : '') + '>' + NAME(id) + '</option>').join('') + '</select></label></div><div id="found" class="groups"></div>';
+  },
+  changes() {
+    const l = pending(), title = (p) => { const g = ALL.find((k) => k.paths.includes(p)); return g ? g.title : p.startsWith('giftOf.') ? NAME(p.split('.')[1]) + '’s gift' : p.startsWith('bios.') ? NAME(p.split('.')[1]) + '’s bio' : p; };
+    return '<h2>' + (l.length ? l.length + (l.length === 1 ? ' edit' : ' edits') + ' waiting to go in the game' : 'No edits waiting') + '</h2><p class="lede">Edits are saved here for both of you, but players don’t see them yet. When you’re happy with them, tell Claude in the project, “Put our edits in the game.” Once they’re in, they leave this list.</p><div class="groups">' +
+      l.map((p) => { const e = edits.get(p); return '<div class="box"><h3>' + esc(title(p)) + '</h3><p class="was">' + esc([names[e.by] || (e.by ? 'Someone' : ''), new Date(e.at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })].filter(Boolean).join(', ')) + '</p><div style="margin-top:8px">' + (p.startsWith('giftOf.') ? '<p><b>' + esc(BASE.gifts[e.text] ? BASE.gifts[e.text].name : e.text) + '</b></p><div class="was">' + 'In the game: ' + BASE.gifts[base(p)].name + '<button type="button" class="link" data-undo="' + p + '">Put it back</button></div>' : field(p)) + '</div></div>'; }).join('') + '</div>';
+  }
+};
+const look = { q: '', kind: 'pals', who: '' };
+function find() {
+  const q = look.q.trim().toLowerCase().replace(/'/g, '’'), l = ALL.filter((g) => (!look.kind || g.kind === look.kind) && (!look.who || g.who.includes(look.who)) && (!q || g.title.toLowerCase().includes(q) || g.paths.some((p) => now(p).toLowerCase().includes(q))));
+  if (q && l.length <= 6) l.forEach((g) => isOpen.add(ALL.indexOf(g)));
+  $('found').innerHTML = '<p class="was" role="status">' + (l.length ? l.length + (l.length === 1 ? ' story' : ' stories') : 'Nothing matches. Try fewer words, or “All of them”.') + '</p>' + l.map(block).join('');
+}
+const place = () => location.hash.slice(1) || 'characters';
+function draw(keep) {
+  const at = place(), who = BASE.bios[at] !== undefined, name = who ? 'person' : VIEWS[at] && at !== 'person' ? at : 'characters';
+  $('main').innerHTML = '<section>' + VIEWS[name](at) + '</section>'; if (name === 'stories') find();
+  document.querySelectorAll('nav a').forEach((a) => { if (a.hash.slice(1) === (who ? 'characters' : name)) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (!keep) scrollTo(0, 0); count();
+}
+addEventListener('hashchange', () => { isOpen.clear(); draw(); });
+document.addEventListener('click', (e) => {
+  const u = e.target.closest('[data-undo]'); if (u) { const p = u.dataset.undo; if (!canSave) return; put(p, base(p)); if (place() === 'changes' || p.startsWith('giftOf.')) draw(true); else refresh(p); return; }
+  const f = e.target.closest('div.f'); if (f) open(f);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('div.f')) { e.preventDefault(); open(e.target); } });
+document.addEventListener('toggle', (e) => { const k = e.target.dataset && e.target.dataset.g; if (k == null) return; if (e.target.open) { if (!isOpen.has(+k)) { isOpen.add(+k); e.target.querySelector('.lines').innerHTML = ALL[k].html(); } } else isOpen.delete(+k); }, true);
+document.addEventListener('input', (e) => { if (['q', 'kind', 'who'].includes(e.target.id)) { look[e.target.id] = e.target.value; if (e.target.id === 'q') isOpen.clear(); find(); } });
+document.addEventListener('change', (e) => { const id = e.target.dataset.gift; if (id) { put('giftOf.' + id, e.target.value); draw(true); const s = $('gift-' + id); if (s) s.focus({ preventScroll: true }); } });
+
+// ---------- Saved edits ----------
+function heard(snap) {
+  const seen = new Set();
+  snap.docs.forEach((d) => { const v = d.data(), p = d.id; if (!known(p) || typeof v.text !== 'string' || (p.startsWith('giftOf.') && !BASE.gifts[v.text])) return; seen.add(p); if (busy.has(p) || failed.has(p)) return; const o = edits.get(p); if (!o || o.text !== v.text || o.at !== v.at) { edits.set(p, { text: v.text, was: v.was, by: v.by, at: v.at }); fresh.add(p); } });
+  [...edits.keys()].forEach((p) => { if (!seen.has(p) && !busy.has(p) && !failed.has(p)) { edits.delete(p); fresh.add(p); } });
+  if (!snap.metadata.fromCache && !canSave) { canSave = true; $('note').textContent = ''; document.body.classList.remove('ro'); fresh.add('giftOf.'); }
+  settle(); who();
+}
+const fresh = new Set(); // lines that changed since the page was last drawn
+function settle() { // someone who is typing keeps their place; the rest catches up around them
+  const typing = document.querySelector('[data-editing]'), gifts = [...fresh].some((p) => p.startsWith('giftOf.'));
+  if (!fresh.size) return;
+  if (!typing && (gifts || place() === 'changes' || place() === 'balance')) draw(true); else fresh.forEach(refresh);
+  fresh.clear(); count();
+}
+async function who() { const ids = [...new Set([...edits.values()].map((e) => e.by).filter((k) => k && !(k in names)))]; if (!user || !ids.length) return; const ps = await user.profiles(ids); ids.forEach((k) => { names[k] = (ps[k] && ps[k].name) || 'Someone'; }); if (place() === 'changes' && !document.querySelector('[data-editing]')) draw(true); }
+document.body.classList.add('ro'); $('logo').innerHTML = pic('bowl_redbean'); draw();
+(async () => {
+  const slow = setTimeout(() => { if (!canSave) $('note').textContent = 'Your saved edits can’t be reached yet, so this shows the game’s own words. Editing will open as soon as they load.'; }, 10000);
+  const use = W.claude && W.claude.use; db = use ? await W.claude.use('db') : null; user = use ? await W.claude.use('user') : null;
+  if (!db) { clearTimeout(slow); $('note').textContent = 'You can read everything here. To make edits, open this page on claude.ai while signed in.'; return; }
+  const may = user ? await user.can('data.write') : null;
+  if (may === false) { clearTimeout(slow); $('note').textContent = 'You can read everything here. To make edits, ask Ryan to share the page with you as an Editor.'; db.collection('edits').onSnapshot((s) => { heard(s); canSave = false; }, () => {}); return; }
+  me = user ? await user.id() : null;
+  const listen = () => db.collection('edits').limit(1000).onSnapshot((s) => { clearTimeout(slow); heard(s); }, () => { canSave = false; $('note').textContent = 'Lost touch with your saved edits. Trying again…'; setTimeout(listen, 15000); });
+  listen();
+})();
+}
+</script></body></html>
